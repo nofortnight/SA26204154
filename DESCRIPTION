@@ -14,7 +14,7 @@ Description: Implements the two-layer model averaging estimator for
 License: GPL (>= 2)
 Depends: R (>= 2.10)
 Imports: Rcpp, stats
-Suggests: knitr, rmarkdown, microbenchmark
+Suggests: knitr, rmarkdown, ggplot2, microbenchmark
 LinkingTo: Rcpp
 Encoding: UTF-8
 LazyData: true
