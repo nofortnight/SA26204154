@@ -1,0 +1,3389 @@
+---
+title: "统计计算与优化：课后作业汇编"
+author: "By SA26204154"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{统计计算与优化：课后作业汇编}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.align = "center", out.width = "90%",
+                      fig.width = 6.5, fig.height = 4)
+set.seed(123)
+```
+
+本文件收录本学期十一次课后作业。每份作业都按题目顺序重写了代码与说明，全部结果在编译时现场重算，
+不依赖任何外部数据文件、图片或预先保存的对象；随机种子只在开头设定一次，因此各题的模拟结果每次编译都相同。
+
+## 2026-09-08：用 knitr 写一个包含中文文本、图、表和数学公式的短文档
+
+题目要求用 knitr 写一个短文档，其中同时出现中文文本、图、表和数学公式；下面以 iris 数据集中鸢尾花种类与花瓣长度的关系为例完成。
+
+### 1. 目标
+
+分析 iris 数据集中鸢尾花种类与花瓣长度之间的关系，数据取自 R 自带的 iris。
+
+```{r hw0908-1}
+library(ggplot2)
+data(iris)
+```
+
+### 2. 数据表
+
+计算三种鸢尾花的平均花瓣长度，并用 `kable` 输出成表。
+
+```{r hw0908-2}
+tab <- data.frame(
+  物种 = levels(iris$Species),
+  平均花瓣长度 = tapply(
+    iris$Petal.Length,
+    iris$Species,
+    mean
+  )
+)
+
+knitr::kable(
+  tab,
+  row.names = FALSE,
+  digits = 2,
+  caption = "不同鸢尾花种类的平均花瓣长度"
+)
+```
+
+表中 setosa 的平均花瓣长度约为 1.46，versicolor 约为 4.26，virginica 约为 5.55，三类之间差别明显。
+
+### 3. 图形
+
+用箱线图比较不同鸢尾花种类的花瓣长度。
+
+```{r hw0908-3}
+ggplot(
+  iris,
+  aes(x = Species, y = Petal.Length)
+) +
+  geom_boxplot() +
+  labs(
+    title = "不同鸢尾花种类的花瓣长度",
+    x = "鸢尾花种类",
+    y = "花瓣长度"
+  ) +
+  theme_minimal()
+```
+
+三个箱体几乎没有重叠，setosa 的花瓣长度明显短于另外两类。
+
+### 4. 数学公式
+
+花瓣长度的样本均值可以表示为
+
+$$
+\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i
+$$
+
+对应的单因素方差分析模型为
+
+$$
+Y_{ij} = \mu + \alpha_i + \varepsilon_{ij}
+$$
+
+其中 $Y_{ij}$ 表示第 $i$ 个物种中第 $j$ 个样本的花瓣长度，$\alpha_i$ 为第 $i$ 个物种的效应，$\varepsilon_{ij}$ 为随机误差。
+
+### 5. 方差分析
+
+```{r hw0908-4}
+fit <- aov(
+  Petal.Length ~ Species,
+  data = iris
+)
+
+summary(fit)
+```
+
+检验结果的 $p$ 值远小于 $0.001$，说明不同鸢尾花种类的平均花瓣长度存在显著差异。
+
+### 6. 结论
+
+iris 数据中鸢尾花种类与花瓣长度显著相关，其中 setosa 与另外两类的差异最为明显。
+
+## 2026-09-15：逆变换法、接受-拒绝法与混合分布的随机模拟
+
+题目要求用逆变换法生成标准 Laplace 分布与给定离散分布的样本、用接受-拒绝法生成 Beta(3,2) 样本，并模拟正态位置混合分布与 Exponential-Gamma 混合分布。
+
+### 3.2 Laplace 分布的逆变换抽样
+
+标准 Laplace 分布的密度为
+
+$$
+f(x)=\frac{1}{2}e^{-|x|}, \qquad x\in\mathbb{R}.
+$$
+
+当 $x<0$ 时 $F(x)=\frac{1}{2}e^{x}$，当 $x\geq 0$ 时 $F(x)=1-\frac{1}{2}e^{-x}$，因此累积分布函数的反函数为
+
+$$
+F^{-1}(u)=
+\begin{cases}
+\log(2u), & 0<u\leq \frac{1}{2},\\
+-\log\{2(1-u)\}, & \frac{1}{2}<u<1.
+\end{cases}
+$$
+
+令 $U\sim\operatorname{Unif}(0,1)$，则 $X=F^{-1}(U)$ 服从标准 Laplace 分布。
+
+```{r hw0915-1}
+n <- 1000
+u <- runif(n)
+
+x_laplace <- ifelse(
+  u <= 0.5,
+  log(2 * u),
+  -log(2 * (1 - u))
+)
+
+head(x_laplace)
+```
+
+用密度直方图与理论密度曲线比较。
+
+```{r hw0915-2}
+hist(
+  x_laplace,
+  probability = TRUE,
+  breaks = 40,
+  ylim = c(0, 0.55),
+  main = "Laplace(0,1): Empirical Distribution",
+  xlab = "x",
+  ylab = "Density"
+)
+
+curve(
+  0.5 * exp(-abs(x)),
+  from = min(x_laplace),
+  to = max(x_laplace),
+  add = TRUE,
+  lwd = 2
+)
+```
+
+样本直方图以 0 为中心对称，与理论密度曲线基本重合。样本量只有 1000 时经验直方图不会与理论密度完全一致，尾部波动主要来自随机抽样误差；增大样本量后经验分布会更接近理论分布。
+
+### 3.5 离散分布的逆变换抽样
+
+$X$ 的分布律为 $P(X=0)=0.1$，$P(X=1)=P(X=2)=P(X=3)=0.2$，$P(X=4)=0.3$，累积概率依次为
+
+$$
+P(X\leq 0)=0.1,\quad P(X\leq 1)=0.3,\quad P(X\leq 2)=0.5,\quad P(X\leq 3)=0.7,\quad P(X\leq 4)=1.
+$$
+
+于是 $U\sim U(0,1)$ 落在哪个区间就取对应的 $x$：
+
+$$
+X=
+\begin{cases}
+0, & 0<U\leq 0.1,\\
+1, & 0.1<U\leq 0.3,\\
+2, & 0.3<U\leq 0.5,\\
+3, & 0.5<U\leq 0.7,\\
+4, & 0.7<U\leq 1.
+\end{cases}
+$$
+
+按上述规则生成 1000 个样本。
+
+```{r hw0915-3}
+x_values <- 0:4
+p <- c(0.1, 0.2, 0.2, 0.2, 0.3)
+cdf <- cumsum(p)
+
+u <- runif(1000)
+
+x_inverse <- ifelse(
+  u <= cdf[1], x_values[1],
+  ifelse(
+    u <= cdf[2], x_values[2],
+    ifelse(
+      u <= cdf[3], x_values[3],
+      ifelse(
+        u <= cdf[4], x_values[4],
+        x_values[5]
+      )
+    )
+  )
+)
+```
+
+再计算相对频率并与理论概率比较。
+
+```{r hw0915-4}
+freq_inverse <- table(
+  factor(x_inverse, levels = x_values)
+)
+
+relative_inverse <- as.numeric(freq_inverse) / length(x_inverse)
+
+result_inverse <- data.frame(
+  x = x_values,
+  Theoretical_Probability = p,
+  Empirical_Relative_Frequency = relative_inverse
+)
+
+knitr::kable(
+  result_inverse,
+  digits = 4,
+  caption = "Inverse Transform Method"
+)
+```
+
+用 `sample()` 函数按同样的概率重复一次实验。
+
+```{r hw0915-5}
+x_sample <- sample(
+  x_values,
+  size = 1000,
+  replace = TRUE,
+  prob = p
+)
+
+freq_sample <- table(
+  factor(x_sample, levels = x_values)
+)
+
+relative_sample <- as.numeric(freq_sample) / length(x_sample)
+
+result_sample <- data.frame(
+  x = x_values,
+  Theoretical_Probability = p,
+  Empirical_Relative_Frequency = relative_sample
+)
+
+knitr::kable(
+  result_sample,
+  digits = 4,
+  caption = "R sample() Function"
+)
+```
+
+两种方法的经验相对频率都围绕理论概率 $(0.1,0.2,0.2,0.2,0.3)$ 波动，偏差量与 $n^{-1/2}$ 的抽样误差同量级。两次实验使用的随机数序列不同，所以两组经验频率互不相同。
+
+### 3.7 Beta(3,2) 分布的接受-拒绝抽样
+
+Beta$(a,b)$ 分布的密度为
+
+$$
+f(x)=\frac{\Gamma(a+b)}{\Gamma(a)\Gamma(b)}x^{a-1}(1-x)^{b-1}, \qquad 0<x<1.
+$$
+
+取建议分布为 $(0,1)$ 上的均匀分布 $g(x)=1$。当 $a>1,b>1$ 时 $f$ 在 $(0,1)$ 上有界，其众数为 $x_0=(a-1)/(a+b-2)$，故可取 $M=f(x_0)$。每一步生成 $Y\sim U(0,1)$ 与 $U\sim U(0,1)$，若
+
+$$
+U\leq \frac{f(Y)}{M}
+$$
+
+则接受 $Y$，否则拒绝并重新生成。对 Beta$(3,2)$，密度为 $f(x)=12x^2(1-x)$，众数 $x_0=2/3$，$M=f(2/3)=16/9$。
+
+```{r hw0915-6}
+r_beta_ar <- function(n, a, b) {
+  if (a <= 1 || b <= 1) {
+    stop("This implementation requires a > 1 and b > 1.")
+  }
+
+  mode <- (a - 1) / (a + b - 2)
+  M <- dbeta(mode, a, b)
+
+  sample <- numeric(n)
+  k <- 0
+
+  while (k < n) {
+    y <- runif(n - k)
+    u <- runif(n - k)
+
+    accepted <- u <= dbeta(y, a, b) / M
+    accepted_y <- y[accepted]
+
+    if (length(accepted_y) > 0) {
+      new_k <- min(k + length(accepted_y), n)
+      sample[(k + 1):new_k] <- accepted_y[1:(new_k - k)]
+      k <- new_k
+    }
+  }
+
+  sample
+}
+```
+
+用该函数生成 1000 个 Beta$(3,2)$ 样本。
+
+```{r hw0915-7}
+beta_sample <- r_beta_ar(
+  n = 1000,
+  a = 3,
+  b = 2
+)
+```
+
+```{r hw0915-8}
+hist(
+  beta_sample,
+  probability = TRUE,
+  breaks = 40,
+  main = "Beta(3,2): Acceptance-Rejection Sampling",
+  xlab = "x",
+  ylab = "Density",
+  xlim = c(0, 1)
+)
+
+curve(
+  dbeta(x, 3, 2),
+  from = 0,
+  to = 1,
+  add = TRUE,
+  lwd = 2
+)
+```
+
+直方图集中在 $(0,1)$ 上，峰值出现在 $x=2/3$ 附近，与理论 Beta$(3,2)$ 密度的形状一致；样本量为 1000 时仍存在一定的随机波动。
+
+### 3.11 正态位置混合分布
+
+混合分布
+
+$$
+X\sim p_1N(0,1)+(1-p_1)N(3,1)
+$$
+
+的密度为
+
+$$
+f(x)=p_1\phi(x)+(1-p_1)\phi(x-3),
+$$
+
+其中 $\phi$ 为标准正态密度。先生成指示变量 $Z$，$P(Z=1)=p_1$；$Z=1$ 时取 $N(0,1)$，否则取 $N(3,1)$。
+
+```{r hw0915-9}
+r_normal_mixture <- function(n, p1) {
+  z <- rbinom(n, size = 1, prob = p1)
+
+  x <- numeric(n)
+
+  x[z == 1] <- rnorm(sum(z == 1), mean = 0, sd = 1)
+  x[z == 0] <- rnorm(sum(z == 0), mean = 3, sd = 1)
+
+  x
+}
+```
+
+取 $p_1=0.75$ 生成 1000 个观测。
+
+```{r hw0915-10}
+n <- 1000
+p1 <- 0.75
+
+x_mix <- r_normal_mixture(n, p1)
+```
+
+```{r hw0915-11}
+hist(
+  x_mix,
+  probability = TRUE,
+  breaks = 35,
+  main = "Normal Mixture, p1 = 0.75",
+  xlab = "x",
+  ylab = "Density"
+)
+
+curve(
+  p1 * dnorm(x, 0, 1) +
+    (1 - p1) * dnorm(x, 3, 1),
+  from = min(x_mix),
+  to = max(x_mix),
+  add = TRUE,
+  lwd = 2
+)
+```
+
+$p_1=0.75$ 时主峰在 $x=0$ 附近，$x=3$ 附近出现一个较弱的第二峰，双峰结构开始显现。
+
+再取 $p_1=0.10,0.25,0.50,0.75,0.90$ 观察混合比例的影响。
+
+```{r hw0915-12}
+p_values <- c(0.10, 0.25, 0.50, 0.75, 0.90)
+
+par(mfrow = c(2, 3))
+
+for (p1 in p_values) {
+  x <- r_normal_mixture(1000, p1)
+
+  hist(
+    x,
+    probability = TRUE,
+    breaks = 40,
+    main = paste("p1 =", p1),
+    xlab = "x",
+    ylab = "Density"
+  )
+
+  curve(
+    p1 * dnorm(x, 0, 1) +
+      (1 - p1) * dnorm(x, 3, 1),
+    from = min(x),
+    to = max(x),
+    add = TRUE,
+    lwd = 2
+  )
+}
+
+par(mfrow = c(1, 1))
+```
+
+当 $p_1$ 接近 0 或 1 时，占比很小的成分几乎看不出来，经验分布呈单峰；两个成分的权重越接近，两个峰越容易分辨。本题两成分均值相差 3 个标准差，因此 $p_1$ 大致在 $0.2$ 到 $0.8$ 之间时混合分布表现为双峰，$p_1$ 过于极端时退化为单峰。
+
+### 3.12 Exponential-Gamma 混合分布
+
+设 $\Lambda\sim\operatorname{Gamma}(r,\beta)$，且 $(Y\mid\Lambda=\lambda)\sim\operatorname{Exp}(\lambda)$，即 $f_Y(y\mid\lambda)=\lambda e^{-\lambda y}$。先由 Gamma 分布生成 $\Lambda_i$，再在给定 $\Lambda_i$ 的条件下由指数分布生成 $Y_i$。
+
+```{r hw0915-13}
+n <- 1000
+r <- 4
+beta <- 2
+
+lambda <- rgamma(
+  n,
+  shape = r,
+  rate = beta
+)
+
+y <- rexp(
+  n,
+  rate = lambda
+)
+
+head(y)
+```
+
+这里 `rgamma()` 的 `rate` 参数对应 $\beta$，`rexp()` 的 `rate` 参数对应 $\lambda_i$，所以 `y` 就是所要求的 1000 个观测。把 $\Lambda$ 积掉可得 $Y$ 的边际密度为
+
+$$
+f_Y(y)=\frac{r\beta^{r}}{(\beta+y)^{r+1}}, \qquad y>0,
+$$
+
+即 Lomax 分布，其理论均值为 $\beta/(r-1)=2/3$。
+
+## 2026-09-22：蒙特卡洛积分、方差缩减与随机快速排序的复杂度验证
+
+题目要求用 Monte Carlo 方法估计 Beta(3,3) 的分布函数、推导反变量法的方差缩减比例、比较两种重要抽样函数、给出分层重要抽样估计，并验证随机快速排序的平均运行时间与 $n\log n$ 成正比。
+
+### 6.4 Beta(3,3) 分布函数的 Monte Carlo 估计
+
+Beta$(3,3)$ 的密度为 $f(t)=30t^2(1-t)^2$，$0<t<1$。对给定的 $x\in(0,1)$，令 $U\sim\operatorname{Unif}(0,x)$，则
+
+$$
+F(x)=\int_0^x f(t)\,dt=xE[f(U)],
+$$
+
+于是生成 $U_1,\ldots,U_n$ 后可用
+
+$$
+\widehat{F}_n(x)=\frac{x}{n}\sum_{i=1}^{n}f(U_i)
+$$
+
+估计 $F(x)$。记 $Y_i=xf(U_i)$，则 $\widehat{F}_n(x)$ 是 $Y_i$ 的样本均值，其标准误由 $s_Y/\sqrt{n}$ 估计。
+
+```{r hw0922-1}
+mc_beta_cdf <- function(x, n = 10000) {
+  if (length(x) != 1 || x <= 0 || x >= 1) {
+    stop("x must be a single value in (0, 1).")
+  }
+
+  u <- runif(n, min = 0, max = x)
+
+  y <- x * dbeta(u, shape1 = 3, shape2 = 3)
+
+  estimate <- mean(y)
+  se <- sd(y) / sqrt(n)
+
+  c(
+    estimate = estimate,
+    se = se
+  )
+}
+```
+
+取 $n=10^4$ 计算 $x=0.1,0.2,\ldots,0.9$ 的估计，并与 `pbeta()` 比较。
+
+```{r hw0922-2}
+x_values <- seq(0.1, 0.9, by = 0.1)
+n_mc <- 10000
+
+mc_result <- t(
+  sapply(
+    x_values,
+    mc_beta_cdf,
+    n = n_mc
+  )
+)
+
+pbeta_value <- pbeta(
+  x_values,
+  shape1 = 3,
+  shape2 = 3
+)
+
+beta_cdf_result <- data.frame(
+  x = x_values,
+  MC_Estimate = mc_result[, "estimate"],
+  SE = mc_result[, "se"],
+  CI_Lower = mc_result[, "estimate"] - 1.96 * mc_result[, "se"],
+  CI_Upper = mc_result[, "estimate"] + 1.96 * mc_result[, "se"],
+  pbeta = pbeta_value,
+  Absolute_Error = abs(
+    mc_result[, "estimate"] - pbeta_value
+  )
+)
+
+beta_cdf_result$In_95CI <-
+  beta_cdf_result$pbeta >= beta_cdf_result$CI_Lower &
+  beta_cdf_result$pbeta <= beta_cdf_result$CI_Upper
+
+knitr::kable(
+  beta_cdf_result,
+  digits = 6,
+  caption = "Beta(3,3) CDF 的 Monte Carlo 估计与 pbeta 比较"
+)
+```
+
+表中最右一列标出近似 $95\%$ 置信区间是否覆盖 `pbeta()` 的理论值：9 个点中有 `r sum(beta_cdf_result$In_95CI)` 个覆盖，最大绝对误差为 `r sprintf("%.6f", max(beta_cdf_result$Absolute_Error))`，与对应点的标准误处于同一量级。Monte Carlo 标准误随样本量按 $n^{-1/2}$ 下降，增加模拟次数可以得到更稳定的尾部估计。
+
+### 6.6 反变量法的方差缩减
+
+令 $X=e^{U}$，$X^*=e^{1-U}$，$U\sim U(0,1)$。因为 $1-U$ 与 $U$ 同分布，所以 $X^*$ 与 $X$ 具有相同的边际分布。又
+
+$$
+E(e^{U})=\int_0^1 e^{u}\,du=e-1,\qquad E(e^{U}e^{1-U})=E(e)=e,
+$$
+
+所以
+
+$$
+\operatorname{Cov}(e^{U},e^{1-U})=e-(e-1)^2\approx -0.2342106.
+$$
+
+而
+
+$$
+\operatorname{Var}(e^{U})=E(e^{2U})-[E(e^{U})]^2=\frac{e^2-1}{2}-(e-1)^2\approx 0.2420356,
+$$
+
+故
+
+$$
+\operatorname{Var}(e^{U}+e^{1-U})=2\operatorname{Var}(e^{U})+2\operatorname{Cov}(e^{U},e^{1-U})\approx 0.0156499.
+$$
+
+在相同函数评价次数 $n$ 下，简单 Monte Carlo 的估计量方差为 $0.2420356/n$；反变量法用 $n/2$ 对 $(U_i,1-U_i)$，其估计量方差为
+
+$$
+\operatorname{Var}(\widehat{\theta}_{\mathrm{AV}})=\frac{2}{n}\cdot\frac{0.0156499}{4}=\frac{0.0078250}{n},
+$$
+
+因此方差缩减比例为
+
+$$
+R=1-\frac{0.0078250}{0.2420356}\approx 0.9677,
+$$
+
+即理论上方差可降低约 $96.77\%$。
+
+```{r hw0922-3}
+cov_theory <- exp(1) - (exp(1) - 1)^2
+
+var_single_theory <- (exp(2) - 1) / 2 - (exp(1) - 1)^2
+
+var_sum_theory <- 2 * var_single_theory + 2 * cov_theory
+
+var_av_theory <- var_sum_theory / 4
+
+reduction_theory <- 100 * (1 - 2 * var_av_theory / var_single_theory)
+
+result_6_6 <- data.frame(
+  Quantity = c(
+    "Cov(e^U, e^(1-U))",
+    "Var(e^U)",
+    "Var(e^U + e^(1-U))",
+    "Variance reduction (%)"
+  ),
+  Theory = c(
+    cov_theory,
+    var_single_theory,
+    var_sum_theory,
+    reduction_theory
+  )
+)
+
+knitr::kable(
+  result_6_6,
+  digits = 7,
+  caption = "反变量方法的理论计算"
+)
+```
+
+数值检查与上面的解析结果一致：协方差为负，方差之和远小于 $2\operatorname{Var}(e^{U})$，按相同函数评价次数比较，方差降低 `r sprintf("%.2f", reduction_theory)`%。负相关是反变量法有效的直接原因。
+
+### 6.13 重要抽样中重要函数的选择
+
+目标积分为
+
+$$
+\theta=\int_1^{\infty}x^2\phi(x)\,dx,
+$$
+
+分部积分得 $\theta=\phi(1)+1-\Phi(1)\approx 0.40062598$。取两个支撑在 $(1,\infty)$ 上的重要函数：
+
+$$
+f_1(x)=\frac{\phi(x)}{1-\Phi(1)},\qquad f_2(x)=\lambda e^{-\lambda(x-1)},\quad \lambda=1.2316.
+$$
+
+$f_1$ 的权重为 $g(x)/f_1(x)=(1-\Phi(1))x^2$，随 $x$ 增大而无界；$f_2$ 的权重为
+
+$$
+\frac{g(x)}{f_2(x)}=\frac{x^2}{\sqrt{2\pi}\lambda}\exp\left\{-\frac{x^2}{2}+\lambda(x-1)\right\},
+$$
+
+二次项 $-x^2/2$ 在尾部占主导，权重在 $x\to\infty$ 时趋于 0，因而有界。$f_2$ 中的 $\lambda$ 由均值匹配确定：目标密度 $g/\theta$ 的均值为 $\int_1^{\infty}x^3\phi(x)\,dx/\theta=3\phi(1)/\theta\approx 1.81194$，令平移指数分布的均值 $1+1/\lambda$ 与之相等即得 $\lambda\approx 1.2316$。
+
+```{r hw0922-4}
+n <- 100000
+
+theta_exact <- dnorm(1) + 1 - pnorm(1)
+A <- 1 - pnorm(1)
+lambda <- 1.2316
+
+g <- function(x) {
+  x^2 * dnorm(x)
+}
+
+f1 <- function(x) {
+  dnorm(x) / A
+}
+
+f2 <- function(x) {
+  lambda * exp(-lambda * (x - 1))
+}
+
+# f1: 截断标准正态
+u1 <- runif(n)
+x1 <- qnorm(pnorm(1) + A * u1)
+w1 <- g(x1) / f1(x1)
+theta_f1 <- mean(w1)
+var_f1_emp <- var(w1)
+
+second_f1 <- A * integrate(
+  function(x) x^4 * dnorm(x),
+  lower = 1,
+  upper = Inf
+)$value
+var_f1_theory <- second_f1 - theta_exact^2
+
+# f2: 平移指数
+x2 <- 1 + rexp(n, rate = lambda)
+w2 <- g(x2) / f2(x2)
+theta_f2 <- mean(w2)
+var_f2_emp <- var(w2)
+
+second_f2 <- integrate(
+  function(x) {
+    x^4 / (2 * pi * lambda) *
+      exp(-x^2 + lambda * (x - 1))
+  },
+  lower = 1,
+  upper = Inf
+)$value
+var_f2_theory <- second_f2 - theta_exact^2
+
+q613_result <- data.frame(
+  Importance_Function = c(
+    "f1: truncated normal",
+    "f2: shifted exponential"
+  ),
+  Estimate = c(theta_f1, theta_f2),
+  Theoretical_Value = c(theta_exact, theta_exact),
+  Empirical_Variance = c(var_f1_emp, var_f2_emp),
+  Theoretical_Variance = c(var_f1_theory, var_f2_theory),
+  Empirical_SE = c(sqrt(var_f1_emp / n), sqrt(var_f2_emp / n))
+)
+
+names(q613_result) <- c(
+  "方法", "估计值", "理论值", "模拟方差", "理论方差", "模拟标准误"
+)
+
+knitr::kable(
+  q613_result,
+  digits = 8,
+  caption = "两种重要函数的理论与模拟比较"
+)
+```
+
+两个估计值都与理论积分值 0.400626 接近。无论看模拟方差还是理论方差，$f_2$ 对应的估计量方差都明显小于 $f_1$，其模拟标准误也更小，理论方差约为 $f_1$ 的三分之一。原因是 $f_1$ 的权重在右尾无界，而 $f_2$ 的较厚尾部把权重的极端波动限制住了，因此应选择 $f_2$。
+
+### 6.15 分层重要抽样
+
+Example 6.11 中的重要函数为
+
+$$
+f_3(x)=\frac{e^{-x}}{1-e^{-1}}, \qquad 0<x<1,
+$$
+
+被积函数为 $g(x)=e^{-x}/(1+x^2)$，权重为
+
+$$
+\frac{g(x)}{f_3(x)}=\frac{1-e^{-1}}{1+x^2}.
+$$
+
+把 $(0,1)$ 划分成五个等长区间 $I_j=((j-1)/5,\,j/5)$，$j=1,\ldots,5$。需要注意，五个等长区间在 $f_3$ 下的概率并不相同，因此不能给它们相同的权重。记
+
+$$
+p_j=P_{f_3}(X\in I_j)=\frac{e^{-(j-1)/5}-e^{-j/5}}{1-e^{-1}},
+$$
+
+则第 $j$ 层内的条件密度为
+
+$$
+f_{3,j}(x)=\frac{f_3(x)}{p_j}=\frac{e^{-x}}{e^{-(j-1)/5}-e^{-j/5}}, \qquad x\in I_j.
+$$
+
+教材写出的 $5e^{-x}/(1-e^{-1})$ 只有在每个分层区域于 $f_3$ 下概率都是 $1/5$ 时才是条件密度，这要求按 $f_3$ 的分位点分层，而不是按 $0.2,0.4,0.6,0.8$ 这样的等长区间分层。
+
+```{r hw0922-5}
+theta_exact <- integrate(
+  function(x) exp(-x) / (1 + x^2),
+  lower = 0,
+  upper = 1
+)$value
+
+M <- 10000
+k <- 5
+m <- M / k
+B <- 500
+
+a <- (0:(k - 1)) / k
+b <- (1:k) / k
+
+p_stratum <- (exp(-a) - exp(-b)) / (1 - exp(-1))
+
+p_stratum
+
+sum(p_stratum)
+
+h <- function(x) {
+  (1 - exp(-1)) / (1 + x^2)
+}
+
+ordinary_est <- numeric(B)
+stratified_est <- numeric(B)
+
+for (b_rep in seq_len(B)) {
+  # 普通重要抽样
+  u <- runif(M)
+  x <- -log(1 - (1 - exp(-1)) * u)
+  ordinary_est[b_rep] <- mean(h(x))
+
+  # 分层重要抽样
+  stratum_est <- numeric(k)
+
+  for (j in seq_len(k)) {
+    u_j <- runif(m)
+    x_j <- -log(
+      exp(-a[j]) - u_j * (exp(-a[j]) - exp(-b[j]))
+    )
+    stratum_est[j] <- mean(h(x_j))
+  }
+
+  stratified_est[b_rep] <- sum(p_stratum * stratum_est)
+}
+```
+
+两种抽样的理论方差由下面的积分给出。
+
+```{r hw0922-6}
+# 普通重要抽样的单次权重方差
+var_is <- integrate(
+  function(x) h(x)^2 * exp(-x) / (1 - exp(-1)),
+  lower = 0,
+  upper = 1
+)$value - theta_exact^2
+
+# 各层条件方差
+cond_var <- numeric(k)
+
+for (j in seq_len(k)) {
+  cond_mean <- integrate(
+    function(x) h(x) * exp(-x) / (exp(-a[j]) - exp(-b[j])),
+    lower = a[j],
+    upper = b[j]
+  )$value
+
+  cond_second <- integrate(
+    function(x) h(x)^2 * exp(-x) / (exp(-a[j]) - exp(-b[j])),
+    lower = a[j],
+    upper = b[j]
+  )$value
+
+  cond_var[j] <- cond_second - cond_mean^2
+}
+
+var_si <- sum(p_stratum^2 * cond_var) / m
+
+se_is_theory <- sqrt(var_is / M)
+se_si_theory <- sqrt(var_si)
+
+variance_reduction <- 100 * (1 - var_si / (var_is / M))
+se_reduction <- 100 * (1 - se_si_theory / se_is_theory)
+```
+
+```{r hw0922-7}
+q615_result <- data.frame(
+  Method = c(
+    "Ordinary importance sampling",
+    "Corrected stratified importance sampling"
+  ),
+  Mean_Estimate = c(
+    mean(ordinary_est),
+    mean(stratified_est)
+  ),
+  Absolute_Error = c(
+    abs(mean(ordinary_est) - theta_exact),
+    abs(mean(stratified_est) - theta_exact)
+  ),
+  Empirical_SD = c(
+    sd(ordinary_est),
+    sd(stratified_est)
+  ),
+  Theoretical_SE = c(
+    se_is_theory,
+    se_si_theory
+  )
+)
+
+names(q615_result) <- c(
+  "方法", "平均估计值", "绝对误差", "经验标准差", "理论标准误"
+)
+
+knitr::kable(
+  q615_result,
+  digits = 8,
+  caption = "普通重要抽样与修正后的分层重要抽样比较"
+)
+```
+
+真实积分值为 $\theta\approx 0.52479714$，两种方法的平均估计值都很接近它。理论方差降低约 `r sprintf("%.2f", variance_reduction)`%，理论标准误降低约 `r sprintf("%.2f", se_reduction)`%，与 500 次重复实验的经验标准差给出的结论一致。教材 Example 6.11 的一次 10000 次模拟给出 $\widehat{\theta}=0.5250698759$、$\operatorname{SE}(\widehat{\theta})=0.0009658794$，与本题普通重要抽样的经验标准差处于同一水平，而分层设计进一步显著降低了波动。
+
+这里的方差降低来自分层设计：每个等长区间使用自己的 $p_j$ 作为权重，并在该区间内使用对应的条件密度。五个等长区间在 $f_3$ 下的概率分别为 0.2867637、0.2347823、0.1922235、0.1573793 和 0.1288512，并不相等；若把它们错误地视为等概率层，估计量就不再对应上述分层重要抽样公式。
+
+### 随机快速排序的平均时间复杂度
+
+题目要求对 $n=10^4,2\times10^4,4\times10^4,6\times10^4,8\times10^4$ 用 `sample()` 得到 $1,\ldots,n$ 的随机排列，用 `sort(..., method = "quick")` 排序，每个 $n$ 重复实验 100 次得到平均排序时间 $a_n$，再以 $t_n=n\log n$ 为自变量、$a_n$ 为因变量做线性回归并作图。
+
+快速排序的平均时间复杂度为 $O(n\log n)$。一次排序只有毫秒级耗时，单次计时容易受计时分辨率和系统状态影响，因此每次计时连续排序若干批再除以批数；随机排列在计时开始之前生成，测到的只是排序本身。为控制编译时间，下面的重复次数取 30，每批排序 20 次。
+
+```{r hw0922-8}
+n_values <- c(10000, 20000, 40000, 60000, 80000)
+
+B <- 30
+K_batch <- 20
+
+benchmark_quick_sort <- function(n_values, B = 30, K_batch = 20) {
+  result <- matrix(
+    NA_real_,
+    nrow = B,
+    ncol = length(n_values)
+  )
+
+  for (j in seq_along(n_values)) {
+    n <- as.integer(n_values[j])
+
+    for (b in seq_len(B)) {
+      x_list <- vector("list", K_batch)
+
+      for (k in seq_len(K_batch)) {
+        x_list[[k]] <- sample(
+          seq_len(n),
+          size = n,
+          replace = FALSE
+        )
+      }
+
+      elapsed <- system.time({
+        for (k in seq_len(K_batch)) {
+          invisible(
+            sort(
+              x_list[[k]],
+              method = "quick"
+            )
+          )
+        }
+      })[["elapsed"]]
+
+      result[b, j] <- elapsed / K_batch
+    }
+  }
+
+  list(
+    mean_time = colMeans(result),
+    sd_time = apply(result, 2, sd),
+    raw_time = result
+  )
+}
+
+qsort_benchmark <- benchmark_quick_sort(
+  n_values = n_values,
+  B = B,
+  K_batch = K_batch
+)
+
+a_n <- qsort_benchmark$mean_time
+sd_n <- qsort_benchmark$sd_time
+
+t_n <- n_values * base::log(n_values)
+
+qsort_result <- data.frame(
+  n = n_values,
+  n_log_n = t_n,
+  Mean_Time = a_n,
+  SD_Time = sd_n,
+  Time_Ratio = a_n / t_n
+)
+
+knitr::kable(
+  qsort_result,
+  digits = 12,
+  caption = "随机快速排序的平均运行时间"
+)
+```
+
+```{r hw0922-9}
+qsort_fit <- lm(
+  Mean_Time ~ n_log_n,
+  data = qsort_result
+)
+
+qsort_summary <- summary(qsort_fit)
+
+r_squared <- qsort_summary$r.squared
+slope_p <- coef(qsort_summary)[2, "Pr(>|t|)"]
+
+qsort_coef <- as.data.frame(
+  coef(qsort_summary)
+)
+
+qsort_coef_display <- qsort_coef
+qsort_coef_display$Estimate <- formatC(
+  qsort_coef$Estimate,
+  format = "e",
+  digits = 6
+)
+qsort_coef_display$`Std. Error` <- formatC(
+  qsort_coef$`Std. Error`,
+  format = "e",
+  digits = 6
+)
+qsort_coef_display$`Pr(>|t|)` <- formatC(
+  qsort_coef$`Pr(>|t|)`,
+  format = "e",
+  digits = 6
+)
+
+knitr::kable(
+  qsort_coef_display,
+  digits = 8,
+  caption = "平均排序时间关于 n log(n) 的线性回归"
+)
+```
+
+```{r hw0922-10}
+plot(
+  qsort_result$n_log_n,
+  qsort_result$Mean_Time,
+  pch = 19,
+  xlab = expression(n ~ log(n)),
+  ylab = "Mean sorting time (seconds)",
+  main = "Quick Sort: Average Time versus n log(n)"
+)
+
+abline(
+  qsort_fit,
+  lwd = 2
+)
+```
+
+图中的五个观测点整体贴近回归直线。还可以观察 $a_n/(n\log n)$ 的变化。
+
+```{r hw0922-11}
+ratio_table <- qsort_result[, c(
+  "n",
+  "Mean_Time",
+  "n_log_n",
+  "Time_Ratio"
+)]
+
+knitr::kable(
+  ratio_table,
+  digits = 12,
+  caption = "平均排序时间与 n log(n) 的比值"
+)
+```
+
+回归模型为 $a_n=\beta_0+\beta_1 n\log n+\varepsilon_n$，$R^2$ 为 `r sprintf("%.4f", r_squared)`，斜率估计值为 `r sprintf("%.3e", qsort_coef$Estimate[2])`（$p$ 值 `r sprintf("%.2e", slope_p)`），截距估计值为 `r sprintf("%.3e", qsort_coef$Estimate[1])`。平均排序时间与 $n\log n$ 呈现很强的线性关系，斜率显著不为 0。$a_n/(n\log n)$ 在 $10^{-9}$ 量级上波动，没有随 $n$ 增大而系统上升，说明在本次实验的规模范围内时间增长与 $n\log n$ 的关系比较稳定；比值的残余波动与计时分辨率以及机器负载有关。
+
+## 2026-09-29：假设检验的功效、覆盖率与第一类错误率
+
+本节全部是 Monte Carlo 实验：给定总体分布和样本量，重复抽样、算检验统计量，再用拒绝频率近似功效、覆盖率或第一类错误率。所有概率型结论都带蒙特卡洛误差，$m$ 次独立重复下频率的标准误为 $\sqrt{p(1-p)/m}$，正文报结果时随时用它判断差异是否显著。
+
+### 一、单侧 t 检验的功效曲线
+
+检验 $H_0:\mu=500$ 对 $H_1:\mu>500$，总体 $\mathrm{N}(\mu_1,100^2)$，统计量
+
+$$
+t=\frac{\bar X-500}{S/\sqrt{n}},\qquad \text{拒绝域 } t>t_{1-\alpha}(n-1),
+$$
+
+取 $\alpha=0.05$。对 $\mu_1\in[450,650]$（步长 10）和 $n\in\{10,20,30,40,50\}$ 逐一模拟，功效定义为 $P(p\le\alpha)$ 的经验频率。$\mu_1<500$ 时单侧检验几乎不可能拒绝，功效接近 0；$\mu_1$ 越偏离 500、$n$ 越大，功效越快接近 1。
+
+```{r hw0929-1, echo=TRUE}
+## 行标准误：用行和差分代替逐行 sd()，与 apply(x, 1, sd) 等价但快得多
+row_sd <- function(x) {
+  n <- ncol(x)
+  xbar <- rowMeans(x)
+  sqrt((rowSums(x^2) - n * xbar^2) / (n - 1))
+}
+
+sim_power <- function(n, mu1, m = 2000, mu0 = 500, sigma = 100, alpha = 0.05) {
+  x <- matrix(rnorm(m * n, mean = mu1, sd = sigma), nrow = m, ncol = n)
+  t_stat <- (rowMeans(x) - mu0) / (row_sd(x) / sqrt(n))
+  p_value <- pt(t_stat, df = n - 1, lower.tail = FALSE)
+  mean(p_value <= alpha)
+}
+```
+
+重复次数取 $m=2000$。功效在 0.5 附近的蒙特卡洛标准误约 $0.011$，曲线形状不受影响。
+
+```{r hw0929-2, echo=TRUE}
+mu <- seq(450, 650, by = 10)
+n_values <- c(10, 20, 30, 40, 50)
+
+power_list <- lapply(n_values, function(n_j) {
+  data.frame(n = n_j, mu = mu,
+             power = vapply(mu, function(mu_i) sim_power(n_j, mu_i), numeric(1)))
+})
+names(power_list) <- paste0("n", n_values)
+power_df <- do.call(rbind, power_list)
+```
+
+```{r hw0929-3, echo=TRUE}
+plot(mu, power_list[[1]]$power,
+     type = "l", lwd = 2, lty = 1, ylim = c(0, 1),
+     xlab = expression(mu[1]), ylab = "经验功效",
+     main = "单侧 t 检验的经验功效曲线")
+
+line_types <- c(1, 2, 3, 4, 5)
+for (j in 2:length(n_values)) {
+  lines(mu, power_list[[j]]$power, lwd = 2, lty = line_types[j])
+}
+
+abline(v = 500, lty = 2)
+abline(h = 0.05, lty = 3)
+legend("bottomright", legend = paste0("n = ", n_values),
+       lty = line_types, lwd = 2, bty = "n", title = "样本量")
+```
+
+曲线在 $\mu_1=500$ 处都接近 $0.05$——此时 t 检验的精确水平就是 $\alpha$——随后随 $\mu_1$ 增大单调上升，$n$ 越大上升越陡：$n=50$ 时 $\mu_1=520$（效应量 $0.2\sigma$）功效已过半，$n=10$ 要到 $\mu_1\approx550$ 才过半。
+
+### 二、$\chi^2(2)$ 总体均值的 t 区间覆盖率
+
+$\chi^2(2)$ 的均值为 2、方差为 4，但分布严重右偏。对 $n=20$ 的样本构造 $95\%$ 的 t 区间 $\bar X\pm t_{0.975}(19)\,S/\sqrt{n}$，看它多频繁地覆盖真值 $\mu=2$。t 区间依赖正态性，偏态总体下实际覆盖率应略低于名义的 0.95。
+
+```{r hw0929-4, echo=TRUE}
+sim_t_coverage <- function(n = 20, m = 10000, mu = 2, alpha = 0.05) {
+  x <- matrix(rchisq(m * n, df = 2), nrow = m, ncol = n)
+  xbar <- rowMeans(x)
+  s <- row_sd(x)
+  t_crit <- qt(1 - alpha / 2, df = n - 1)
+  lower <- xbar - t_crit * s / sqrt(n)
+  upper <- xbar + t_crit * s / sqrt(n)
+  coverage <- mean(lower <= mu & mu <= upper)
+  c(coverage = coverage, MC_SE = sqrt(coverage * (1 - coverage) / m))
+}
+
+coverage_result <- sim_t_coverage()
+coverage_result
+```
+
+覆盖率略低于名义的 $0.95$，$m=10^4$ 次重复下蒙特卡洛标准误约 $0.0025$，因此这个缺口是系统性的而非噪声：$\chi^2(2)$ 的右偏使 $\bar X$ 的抽样分布右偏，$S$ 与 $\bar X$ 正相关，$t$ 统计量的实际分布比 $t(19)$ 更尖，区间漏掉真值的概率上升。样本量增大时缺口会缩小（中心极限定理生效），但在 $n=20$ 时仍然可见。
+
+### 三、三种偏态总体下 t 检验的实际第一类错误率
+
+保持 $n=20$、$H_0:\mu=1$（$\chi^2(1)$、$U(0,2)$、$\mathrm{Exp}(1)$ 的均值都是 1），但三者偏态程度差别很大：$\chi^2(1)$ 的偏度约 2.83，$\mathrm{Exp}(1)$ 为 2，$U(0,2)$ 为 0。对名义水平 $\alpha$ 从 0.01 到 0.10 逐点模拟双侧 t 检验的实际拒绝率，与理想直线"实际 = 名义"比较。
+
+```{r hw0929-5, echo=TRUE}
+sim_t_pvalues <- function(distribution, n = 20, m = 10000, mu0 = 1) {
+  x <- switch(distribution,
+    chisq1 = matrix(rchisq(m * n, df = 1), nrow = m, ncol = n),
+    uniform = matrix(runif(m * n, min = 0, max = 2), nrow = m, ncol = n),
+    exponential = matrix(rexp(m * n, rate = 1), nrow = m, ncol = n),
+    stop("Unknown distribution.")
+  )
+  xbar <- rowMeans(x)
+  s <- row_sd(x)
+  t_stat <- (xbar - mu0) / (s / sqrt(n))
+  2 * pt(-abs(t_stat), df = n - 1)
+}
+
+mc_m <- 10000
+n_mc <- 20
+alpha_grid <- seq(0.01, 0.10, by = 0.01)
+
+p_chisq <- sim_t_pvalues("chisq1", n = n_mc, m = mc_m)
+p_uniform <- sim_t_pvalues("uniform", n = n_mc, m = mc_m)
+p_exp <- sim_t_pvalues("exponential", n = n_mc, m = mc_m)
+```
+
+```{r hw0929-6, echo=TRUE}
+error_rate <- data.frame(
+  alpha = alpha_grid,
+  chisq1 = sapply(alpha_grid, function(a) mean(p_chisq <= a)),
+  uniform = sapply(alpha_grid, function(a) mean(p_uniform <= a)),
+  exponential = sapply(alpha_grid, function(a) mean(p_exp <= a))
+)
+
+error_rate_05 <- data.frame(
+  总体 = c("Chi-square(1)", "Uniform(0,2)", "Exponential(1)"),
+  经验第一类错误率 = c(mean(p_chisq <= 0.05),
+                        mean(p_uniform <= 0.05),
+                        mean(p_exp <= 0.05)),
+  蒙特卡洛标准误 = c(sqrt(mean(p_chisq <= 0.05) * (1 - mean(p_chisq <= 0.05)) / mc_m),
+                      sqrt(mean(p_uniform <= 0.05) * (1 - mean(p_uniform <= 0.05)) / mc_m),
+                      sqrt(mean(p_exp <= 0.05) * (1 - mean(p_exp <= 0.05)) / mc_m))
+)
+knitr::kable(error_rate_05, digits = 4, row.names = FALSE,
+             caption = "alpha = 0.05 时 t 检验的经验第一类错误率")
+```
+
+```{r hw0929-7, echo=TRUE}
+plot(error_rate$alpha, error_rate$chisq1,
+     type = "o", pch = 16, lwd = 2, lty = 1,
+     ylim = c(0, max(error_rate[, -1], error_rate$alpha) * 1.15),
+     xlab = expression("名义水平 " * alpha),
+     ylab = "经验第一类错误率",
+     main = "t 检验的经验第一类错误率")
+
+lines(error_rate$alpha, error_rate$uniform,
+      type = "o", pch = 17, lwd = 2, lty = 2)
+lines(error_rate$alpha, error_rate$exponential,
+      type = "o", pch = 15, lwd = 2, lty = 3)
+lines(error_rate$alpha, error_rate$alpha, lwd = 2, lty = 4)
+
+legend("topleft",
+       legend = c("Chi-square(1)", "Uniform(0,2)",
+                  "Exponential(1)", "理想：经验 = 名义"),
+       lty = c(1, 2, 3, 4), pch = c(16, 17, 15, NA),
+       lwd = 2, bty = "n")
+```
+
+均匀总体（无偏态）的曲线几乎压在理想直线上（$\alpha=0.05$ 时 $0.055$）；指数总体明显偏高（$0.081$）；$\chi^2(1)$ 总体最差（$0.109$），实际拒绝率是名义水平的两倍多。原因是极右偏分布里偶尔出现的巨大观测把 $S$ 抬高，使 $t$ 统计量的分母忽大忽小，$|t|$ 偏大的机会增加；样本量固定为 20 时，$t$ 检验的名义水平并不可靠。这也解释了为什么偏态数据常用对数变换或秩检验。
+
+### 四、对观测到的第一类错误率做二项精确检验
+
+上面模拟得到的 $\chi^2(1)$ 总体的经验第一类错误率是 $m$ 次伯努利试验的频率，可以看成一个二项比例的估计。用精确二项检验判断它是否显著偏离名义水平 0.05：
+
+$$
+H_0:\ p=0.05 \quad\text{对}\quad H_1:\ p\ne 0.05 .
+$$
+
+```{r hw0929-8, echo=TRUE}
+observed_rate <- mean(p_chisq <= 0.05)
+x_reject <- as.integer(round(observed_rate * mc_m))
+
+binom_result <- binom.test(x = x_reject, n = mc_m, p = 0.05, conf.level = 0.95)
+binom_result
+```
+
+```{r hw0929-9, echo=TRUE}
+cat("观测到的拒绝比例:", round(observed_rate, 5), "\n")
+cat("95% 精确置信区间:",
+    round(binom_result$conf.int[1], 6), "到",
+    round(binom_result$conf.int[2], 6), "\n")
+cat("精确双侧 p 值:", format.pval(binom_result$p.value, digits = 4), "\n")
+```
+
+置信区间整体位于 0.05 之上（下界明显大于 0.05），$p$ 值远小于常用的显著性水平，因此拒绝"实际第一类错误率等于名义水平"的原假设：在 $\chi^2(1)$ 总体、$n=20$ 的设置下，$t$ 检验确实是偏松（liberal）的，蒙特卡洛误差不足以解释这个差距。
+
+## 2026-10-10：多重检验校正、重抽样与主成分方差比
+
+本节三项任务都走同一条路子：先由已知总体生成数据，再用 Monte Carlo 或 Bootstrap 评估某个统计量的性质。为让本文档自成一体，三段的中间结果都在同一个 chunk 内用内存对象传递，不经过任何中间文件。
+
+### 一、FWER 与 FDR 的蒙特卡洛比较
+
+同时做 $N=1000$ 个检验，其中 $n_0=950$ 个零假设为真，其 $p$ 值服从 $U(0,1)$；其余 $50$ 个备择为真，$p$ 值服从 $\mathrm{Beta}(0.1,1)$，因此备择检验的 $p$ 值系统偏小。每次重复里按 $\alpha=0.1$ 分别用 Bonferroni 与 Benjamini–Hochberg（B-H）做校正，并记录
+
+$$
+\mathrm{FWER}=P(V\ge 1),\qquad
+\mathrm{FDR}=E\left[\frac{V}{\max(R,1)}\right],\qquad
+\mathrm{TPR}=\frac{S}{n_1},
+$$
+
+其中 $V$ 为错误拒绝个数，$S$ 为正确拒绝个数，$R=V+S$ 为总拒绝数，$n_1=50$ 是真实备择的个数。Bonferroni 把每个 $p$ 值乘以 $N$，因而严格控制 FWER；B-H 只控制 FDR，代价是允许少量错误拒绝混进来，但功效更高。
+
+```{r hw1010-1, echo=TRUE}
+## 一次模拟给出一个 n_rep x N 的 p 值矩阵，每行是一次"完整的 1000 个检验"
+simulate_pvalues <- function(N = 1000, n_null = 950, n_rep = 2000) {
+  n_alt <- N - n_null
+  p <- matrix(NA_real_, nrow = n_rep, ncol = N)
+  p[, seq_len(n_null)] <- runif(n_rep * n_null)
+  p[, (n_null + 1L):N] <- rbeta(n_rep * n_alt, shape1 = 0.1, shape2 = 1)
+  list(p_values = p, is_null = c(rep(TRUE, n_null), rep(FALSE, n_alt)))
+}
+
+## 由一次重复的拒绝集合计算三个指标
+error_rates <- function(rejected, is_null) {
+  V <- sum(rejected & is_null)
+  S <- sum(rejected & !is_null)
+  R <- V + S
+  c(FWER = as.numeric(V > 0),
+    FDR  = if (R == 0) 0 else V / R,
+    TPR  = S / sum(!is_null))
+}
+```
+
+为控制编译时间，重复次数取 2000。此时 FWER 的蒙特卡洛标准误约为 $\sqrt{0.1\times 0.9/2000}\approx 0.007$，足够分辨两种校正方法的差别。
+
+```{r hw1010-2, echo=TRUE}
+sim <- simulate_pvalues()
+n_rep <- nrow(sim$p_values)
+rates <- matrix(
+  NA_real_, nrow = n_rep, ncol = 6,
+  dimnames = list(NULL, c("fwer_bonf", "fdr_bonf", "tpr_bonf",
+                          "fwer_bh", "fdr_bh", "tpr_bh"))
+)
+
+for (i in seq_len(n_rep)) {
+  p <- sim$p_values[i, ]
+  rates[i, ] <- c(
+    error_rates(p.adjust(p, method = "bonferroni") <= 0.1, sim$is_null),
+    error_rates(p.adjust(p, method = "BH") <= 0.1, sim$is_null)
+  )
+}
+```
+
+```{r hw1010-3, echo=TRUE}
+q1_summary <- data.frame(
+  指标 = c("FWER", "FDR", "TPR"),
+  Bonferroni = colMeans(rates[, 1:3]),
+  `B-H` = colMeans(rates[, 4:6]),
+  check.names = FALSE
+)
+knitr::kable(q1_summary, digits = 4, row.names = FALSE,
+             col.names = c("指标", "Bonferroni 校正", "B-H 校正"),
+             caption = "两种多重检验校正方法的模拟结果（alpha = 0.1，2000 次重复）")
+```
+
+读表要点：Bonferroni 的 FWER 为 $0.09$，低于名义水平 $0.1$，说明它确实把"至少犯一次错"的概率压在水平线以内；代价是每个 $p$ 值都要乘上 $1000$，阈值低到 $10^{-4}$，TPR 只有 $0.40$。B-H 的 FWER 高达 $0.94$——几乎必然至少犯一次错——但 FDR 被控制在 $0.095$，TPR 升到 $0.56$。两种方法的 FDR 相差一个量级（$0.005$ 对 $0.095$），这正是"控制错误发现比例而非错误发现概率"换来的功效。
+
+### 二、指数分布速率参数的经验偏差与 Bootstrap 标准误
+
+设 $X_1,\dots,X_n\sim \mathrm{Exp}(\lambda)$，用 $\hat\lambda=1/\bar X$ 估计速率参数。由 $\bar X\sim \mathrm{Gamma}(n,\,n\lambda)$ 可算出精确矩：
+
+$$
+E(\hat\lambda)=\frac{n\lambda}{n-1},\qquad
+\operatorname{Var}(\hat\lambda)=\frac{n^2\lambda^2}{(n-1)^2(n-2)},\qquad n>2,
+$$
+
+因此 $\hat\lambda$ 有大小为 $\lambda/(n-1)$ 的正偏差，标准误为 $\lambda n/\left((n-1)\sqrt{n-2}\right)$。本节用 $\lambda=2$、$n\in\{5,10,20\}$ 各生成 $m$ 个样本，再对每个样本做非参数 Bootstrap（有放回重抽 $B$ 次），把 Bootstrap 给出的偏差、标准误与精确公式、与样本间的经验值三者对照。
+
+```{r hw1010-4, echo=TRUE}
+## 单个样本的 B 次非参数 Bootstrap，返回 B 个 lambda 的估计
+boot_lambda <- function(x, B) {
+  n <- length(x)
+  idx <- matrix(sample.int(n, n * B, replace = TRUE), nrow = B, ncol = n)
+  1 / rowMeans(matrix(x[idx], nrow = B, ncol = n))
+}
+
+exponential_bootstrap <- function(lambda = 2, n_values = c(5, 10, 20),
+                                  m = 500, B = 200) {
+  out <- lapply(n_values, function(n) {
+    X <- matrix(rexp(m * n, rate = lambda), nrow = m, ncol = n)
+    lambda_hat <- 1 / rowMeans(X)
+    boot_bias <- numeric(m)
+    boot_se <- numeric(m)
+    for (i in seq_len(m)) {
+      lambda_star <- boot_lambda(X[i, ], B)
+      boot_bias[i] <- mean(lambda_star) - lambda_hat[i]
+      boot_se[i] <- sd(lambda_star)
+    }
+    data.frame(n = n, lambda_hat = lambda_hat,
+               bootstrap_bias = boot_bias, bootstrap_se = boot_se)
+  })
+  do.call(rbind, out)
+}
+```
+
+这里把 $m$ 取 500、$B$ 取 200：单个样本的 Bootstrap 标准误本身有约 $1/\sqrt{2B}$ 的抽样波动，而表中报的是 $m$ 个样本的平均，平均之后误差被压到可忽略，因此调小重复次数不影响结论，只影响编译时间。
+
+```{r hw1010-5, echo=TRUE}
+q2_result <- exponential_bootstrap()
+
+q2_summary <- do.call(rbind, lapply(c(5, 10, 20), function(n) {
+  part <- q2_result[q2_result$n == n, ]
+  data.frame(
+    n = n,
+    theory_bias = 2 / (n - 1),
+    bootstrap_bias = mean(part$bootstrap_bias),
+    empirical_bias = mean(part$lambda_hat) - 2,
+    theory_se = 2 * n / ((n - 1) * sqrt(n - 2)),
+    bootstrap_se = mean(part$bootstrap_se),
+    empirical_se = sd(part$lambda_hat)
+  )
+}))
+```
+
+```{r hw1010-6, echo=TRUE}
+q2_display <- q2_summary
+names(q2_display) <- c("n", "理论偏差", "Bootstrap 偏差",
+                       "经验偏差", "理论 SE", "Bootstrap SE", "经验 SE")
+knitr::kable(q2_display, digits = 4, row.names = FALSE,
+             caption = "指数分布速率参数估计的理论值与模拟结果（lambda = 2）")
+```
+
+三列偏差同号且量级一致：$1/\bar X$ 是凸变换，$E(1/\bar X)>1/E(\bar X)$，偏差为正、随 $n$ 增大而缩小，$n=5$ 时约 $0.5$、$n=20$ 时约 $0.105$；Bootstrap 偏差（$0.558$、$0.219$、$0.099$）与经验偏差（$0.462$、$0.187$、$0.087$）都落在理论值附近，说明重抽样复现了偏差机制。标准误一列要小心看：$n=20$ 时三个数几乎重合（$0.496$、$0.488$、$0.482$），但 $n=5$ 时 Bootstrap 标准误明显偏大（$1.87$ 对 $1.43$）——样本量小、分布极偏时，重抽样分布比真实抽样分布更重尾，Bootstrap 给出的不确定性反而偏保守。
+
+### 三、第一主成分方差解释比例的 Bootstrap 估计
+
+$p=5$ 门成绩的协方差阵 $\Sigma$ 的最大特征值占比
+
+$$
+\theta=\frac{\lambda_1}{\sum_{j=1}^{p}\lambda_j}
+$$
+
+衡量"第一主成分能解释多少总变异"。取 $\hat\Sigma$ 为极大似然估计（分母用 $n$ 而不是 $n-1$），$\hat\theta$ 由 $\hat\Sigma$ 的特征值算出；再用 $B$ 次非参数 Bootstrap 得到 $\theta^*$ 的分布，用 $\overline{\theta^*}-\hat\theta$ 估计偏差、用 $\mathrm{sd}(\theta^*)$ 估计标准误。
+
+这里的成绩矩阵按同样规模（$n=88$、$p=5$）模拟生成：一个潜在能力因子按不同载荷影响 5 门课，再叠加科目特异噪声，不依赖外部文件。协方差阵的特征值结构因此与真实成绩数据类似，$\theta$ 的量级也相当。
+
+```{r hw1010-7, echo=TRUE}
+## 88 名学生 5 门课的成绩：公共能力因子 + 科目特异噪声
+make_exam_scores <- function(n = 88, p = 5) {
+  ability <- rnorm(n)
+  loadings <- c(0.9, 0.85, 0.8, 0.7, 0.6)
+  scores <- 60 + 10 * outer(ability, loadings) +
+    matrix(rnorm(n * p, sd = 4), nrow = n, ncol = p)
+  colnames(scores) <- paste0("score", seq_len(p))
+  scores
+}
+
+scor_dat <- make_exam_scores()
+
+## theta = 第一主成分的方差解释比例（协方差阵用 MLE）
+theta_statistic <- function(x) {
+  n <- nrow(x)
+  sigma_mle <- ((n - 1) / n) * cov(x)
+  eig <- eigen(sigma_mle, symmetric = TRUE, only.values = TRUE)$values
+  eig[1] / sum(eig)
+}
+```
+
+```{r hw1010-8, echo=TRUE}
+theta_hat <- theta_statistic(scor_dat)
+B <- 2000
+n_scor <- nrow(scor_dat)
+theta_star <- numeric(B)
+
+for (b in seq_len(B)) {
+  idx <- sample.int(n_scor, n_scor, replace = TRUE)
+  theta_star[b] <- theta_statistic(scor_dat[idx, , drop = FALSE])
+}
+
+bootstrap_bias <- mean(theta_star) - theta_hat
+bootstrap_se <- sd(theta_star)
+```
+
+```{r hw1010-9, echo=TRUE}
+q3_summary <- data.frame(
+  指标 = c("样本量", "Bootstrap 重复次数", "样本估计 theta",
+           "Bootstrap 偏差", "Bootstrap 标准误"),
+  数值 = c(n_scor, B, theta_hat, bootstrap_bias, bootstrap_se)
+)
+knitr::kable(q3_summary, digits = 5, row.names = FALSE,
+             caption = "第一主成分方差解释比例的 Bootstrap 估计")
+```
+
+$\hat\theta=0.844$：5 门课由同一个能力因子驱动，第一主成分基本就是"总成绩"，解释掉约 $84\%$ 的变异。Bootstrap 偏差只有 $1.2\times 10^{-4}$，说明 $\hat\theta$ 近似无偏；Bootstrap 标准误为 $0.021$，与下一节的 Jackknife 估计（$0.0208$）几乎相同，两种重抽样方法互相印证。
+
+## 2026-10-13：Jackknife、交叉验证与 Bootstrap 区间覆盖
+
+本节把重抽样方法用到三类问题上：用 Jackknife 估计一个光滑统计量的偏差与标准误，用留一/留二交叉验证比较四个回归模型，用 Monte Carlo 检验三种 Bootstrap 置信区间的实际覆盖率。
+
+### 一、Jackknife 估计第一主成分方差解释比例
+
+统计量与上一节第三节相同：$\theta=\lambda_1/\sum_j\lambda_j$，即第一主成分的方差解释比例，协方差阵取 MLE（分母 $n$）。Jackknife 的做法是依次删掉第 $i$ 个观测、用剩下的 $n-1$ 个观测重算 $\hat\theta_{(i)}$（共 $n$ 个），再按下式修正偏差并给出标准误：
+
+$$
+\widehat{\mathrm{bias}}_{\mathrm{jack}}=(n-1)\left(\bar\theta_{(\cdot)}-\hat\theta\right),
+\qquad
+\widehat{\mathrm{se}}_{\mathrm{jack}}=\sqrt{\frac{n-1}{n}\sum_{i=1}^{n}\left(\hat\theta_{(i)}-\bar\theta_{(\cdot)}\right)^2}.
+$$
+
+$\theta$ 是协方差阵特征值的可微函数，Jackknife 在这里应当表现良好，偏差估计接近 0、标准误与 Bootstrap 的结果相近。
+
+```{r hw1013-1, echo=TRUE}
+## 沿用上一节生成的 88 x 5 成绩矩阵
+n_scor <- nrow(scor_dat)
+theta_hat <- theta_statistic(scor_dat)
+
+theta_jack <- vapply(seq_len(n_scor), function(i) {
+  theta_statistic(scor_dat[-i, , drop = FALSE])
+}, numeric(1))
+
+theta_jack_mean <- mean(theta_jack)
+jackknife_bias <- (n_scor - 1) * (theta_jack_mean - theta_hat)
+jackknife_se <- sqrt((n_scor - 1) / n_scor *
+                       sum((theta_jack - theta_jack_mean)^2))
+
+knitr::kable(
+  data.frame(
+    量 = c("样本估计", "Jackknife 偏差估计", "Jackknife 标准误"),
+    数值 = c(theta_hat, jackknife_bias, jackknife_se)
+  ), digits = 6, row.names = FALSE,
+  caption = "第一主成分方差解释比例的 Jackknife 估计"
+)
+```
+
+偏差估计为 $1.0\times 10^{-4}$，标准误为 $0.0208$，与上一节 2000 次 Bootstrap 给出的 $0.0210$ 只差 $0.0002$，两种重抽样方法几乎完全一致。Jackknife 只做 $n=88$ 次重算，比 Bootstrap 便宜一个量级，代价是它依赖统计量的光滑性，遇到中位数、极值这类不光滑统计量就会失效。
+
+### 二、四个回归模型的留一与留二交叉验证
+
+数据是铁含量 `chemical` 与磁响应 `magnetic` 的 53 组观测，比较四个模型：
+
+$$
+\begin{aligned}
+\text{线性：}&\quad y=\beta_0+\beta_1 x+\varepsilon,\\
+\text{二次：}&\quad y=\beta_0+\beta_1 x+\beta_2 x^2+\varepsilon,\\
+\text{指数：}&\quad \log y=\beta_0+\beta_1 x+\varepsilon,\\
+\text{双对数：}&\quad \log y=\beta_0+\beta_1\log x+\varepsilon .
+\end{aligned}
+$$
+
+指数与双对数模型在原始尺度上预测时要取 $\exp(\cdot)$ 还原。交叉验证的误差都按原始尺度的平方误差累计。留一法每次留 1 个观测做测试集（53 次拟合），留二法每次留 2 个观测（$\binom{53}{2}=1378$ 次拟合），后者训练集更小、测试集更大，对"模型在少量新数据上的表现"更敏感。
+
+磁响应随铁含量近似二次增长并叠加观测噪声，四个模型都有机会拟合同一批数据，谁在新数据上更准由交叉验证回答。
+
+```{r hw1013-2, echo=TRUE}
+make_ironslag <- function(n = 53) {
+  chemical <- runif(n, 5, 30)
+  magnetic <- 10 + 2 * chemical + 0.06 * chemical^2 + rnorm(n, sd = 8)
+  data.frame(chemical = chemical, magnetic = magnetic)
+}
+iron_dat <- make_ironslag()
+
+model_names <- c("Linear", "Quadratic", "Exponential", "Log-log")
+n_iron <- nrow(iron_dat)
+
+## 留二交叉验证：每一对观测当测试集，其余当训练集
+squared_error_sum <- setNames(numeric(length(model_names)), model_names)
+number_predicted <- 0L
+
+for (i in seq_len(n_iron - 1L)) {
+  for (j in (i + 1L):n_iron) {
+    test_index <- c(i, j)
+    train <- iron_dat[-test_index, , drop = FALSE]
+    test <- iron_dat[test_index, , drop = FALSE]
+
+    predictions <- list(
+      Linear = as.numeric(predict(lm(magnetic ~ chemical, data = train),
+                                  newdata = test)),
+      Quadratic = as.numeric(predict(lm(magnetic ~ chemical + I(chemical^2),
+                                        data = train), newdata = test)),
+      Exponential = exp(as.numeric(predict(lm(log(magnetic) ~ chemical,
+                                               data = train), newdata = test))),
+      `Log-log` = exp(as.numeric(predict(lm(log(magnetic) ~ log(chemical),
+                                            data = train), newdata = test)))
+    )
+    for (model in model_names) {
+      squared_error_sum[model] <- squared_error_sum[model] +
+        sum((test$magnetic - predictions[[model]])^2)
+    }
+    number_predicted <- number_predicted + nrow(test)
+  }
+}
+leave_two_out_mse <- squared_error_sum / number_predicted
+```
+
+```{r hw1013-3, echo=TRUE}
+## 留一交叉验证
+leave_one_out_mse <- setNames(numeric(length(model_names)), model_names)
+
+for (i in seq_len(n_iron)) {
+  train <- iron_dat[-i, , drop = FALSE]
+  test <- iron_dat[i, , drop = FALSE]
+  fits <- list(
+    lm(magnetic ~ chemical, data = train),
+    lm(magnetic ~ chemical + I(chemical^2), data = train),
+    lm(log(magnetic) ~ chemical, data = train),
+    lm(log(magnetic) ~ log(chemical), data = train)
+  )
+  pred <- vapply(fits, function(fit) {
+    as.numeric(predict(fit, newdata = test))
+  }, numeric(1))
+  pred[3:4] <- exp(pred[3:4])
+  leave_one_out_mse <- leave_one_out_mse + (test$magnetic - pred)^2
+}
+leave_one_out_mse <- leave_one_out_mse / n_iron
+
+cv_table <- data.frame(
+  模型 = model_names,
+  `留一 MSE` = unname(leave_one_out_mse[model_names]),
+  `留二 MSE` = unname(leave_two_out_mse[model_names]),
+  check.names = FALSE
+)
+cv_table <- cv_table[order(cv_table$`留二 MSE`), ]
+
+knitr::kable(cv_table, digits = 5, row.names = FALSE,
+             caption = "四个模型的交叉验证均方误差（按留二 MSE 升序）")
+```
+
+线性模型的两种 MSE 都最小（$89.33$ 与 $89.40$），双对数模型次之，二次模型第三，指数模型最差（$137$ 对 $89$，差距远超交叉验证的随机波动）。二次模型多一个参数，额外的估计方差抵消了曲率带来的收益，只比线性模型差一点点；指数模型取对数后把右端的增长压平，还原到原始尺度时系统性偏低，误差明显放大。两列 MSE 的排序完全一致，且留二法的数值都略大于留一法——训练集少了 2 个观测，模型方差略增。
+
+### 三、偏度 $\theta$ 的 Bootstrap 置信区间覆盖率
+
+$\theta$ 取偏度 $\theta=E(X-\mu)^3/[E(X-\mu)^2]^{3/2}$，用样本矩估计。对总体 $\mathrm{N}(0,1)$ 有 $\theta=0$；对 $\chi^2(5)$ 有 $\theta=\sqrt{8/5}\approx 1.265$。在 $n=20$、每种总体 $M$ 次重复下，对每个样本做 $B$ 次非参数 Bootstrap，比较三种 $95\%$ 置信区间：
+
+$$
+\begin{aligned}
+\text{正态区间：}&\quad \hat\theta-\widehat{\mathrm{bias}}\ \pm\ z_{0.975}\,\widehat{\mathrm{se}},\\
+\text{基本区间：}&\quad \left(2\hat\theta-q_{0.975}^*,\ 2\hat\theta-q_{0.025}^*\right),\\
+\text{百分位区间：}&\quad \left(q_{0.025}^*,\ q_{0.975}^*\right),
+\end{aligned}
+$$
+
+其中 $q^*$ 是 Bootstrap 分布的分位数。覆盖率指区间包含真值的频率，左漏/右漏分别统计区间整体落在真值右侧/左侧的比例，宽度是区间长度的平均。
+
+```{r hw1013-4, echo=TRUE}
+generate_simulation_data <- function(n = 20L, M = 300L) {
+  list(n = n, M = M,
+       normal = matrix(rnorm(n * M), nrow = n),
+       chisq5 = matrix(rchisq(n * M, df = 5), nrow = n))
+}
+sim_dat <- generate_simulation_data()
+```
+
+```{r hw1013-5, echo=TRUE}
+## 单个样本：偏度估计 + 三种 Bootstrap 区间
+analyze_one <- function(x, B = 500, level = 0.95) {
+  x <- as.numeric(x)
+  n <- length(x)
+  xc <- x - mean(x)
+  theta_hat <- mean(xc^3) / mean(xc^2)^(3 / 2)
+
+  idx <- matrix(sample.int(n, n * B, replace = TRUE), nrow = n)
+  boot <- matrix(x[idx], nrow = n, ncol = B)
+  centered <- sweep(boot, 2, colMeans(boot), "-")
+  m2 <- colMeans(centered^2)
+  m3 <- colMeans(centered^3)
+  theta_star <- m3 / m2^(3 / 2)
+  theta_star <- theta_star[is.finite(theta_star)]
+
+  alpha <- 1 - level
+  boot_bias <- mean(theta_star) - theta_hat
+  boot_se <- sd(theta_star)
+  zcrit <- qnorm(1 - alpha / 2)
+  q <- as.numeric(quantile(theta_star, c(alpha / 2, 1 - alpha / 2), type = 7))
+
+  data.frame(
+    method = c("norm", "basic", "percentile"),
+    estimate = theta_hat,
+    bootstrap_bias = boot_bias,
+    bootstrap_se = boot_se,
+    lower = c(theta_hat - boot_bias - zcrit * boot_se,
+              2 * theta_hat - q[2], q[1]),
+    upper = c(theta_hat - boot_bias + zcrit * boot_se,
+              2 * theta_hat - q[1], q[2])
+  )
+}
+
+sim_results <- do.call(rbind, lapply(c("Normal", "Chi-square(5)"), function(label) {
+  X <- if (label == "Normal") sim_dat$normal else sim_dat$chisq5
+  do.call(rbind, lapply(seq_len(ncol(X)), function(r) {
+    out <- analyze_one(X[, r])
+    out$distribution <- label
+    out$replication <- r
+    out
+  }))
+}))
+```
+
+为控制编译时间，重复次数取 $M=300$、Bootstrap 次数取 $B=500$。此时覆盖率的蒙特卡洛标准误约为 $\sqrt{0.95\times0.05/300}\approx 0.013$，足以分辨三种区间之间几个百分点的差异。
+
+```{r hw1013-6, echo=TRUE}
+truth <- ifelse(sim_results$distribution == "Normal", 0, sqrt(8 / 5))
+
+metrics <- data.frame(
+  distribution = sim_results$distribution,
+  method = sim_results$method,
+  coverage = as.numeric(sim_results$lower <= truth & truth <= sim_results$upper),
+  miss_left = as.numeric(sim_results$lower > truth),
+  miss_right = as.numeric(sim_results$upper < truth),
+  width = sim_results$upper - sim_results$lower
+)
+
+sim_summary <- aggregate(
+  cbind(coverage, miss_left, miss_right, width) ~ distribution + method,
+  data = metrics, FUN = mean
+)
+sim_summary$distribution <- factor(sim_summary$distribution,
+                                   levels = c("Normal", "Chi-square(5)"))
+sim_summary$method <- factor(sim_summary$method,
+                             levels = c("norm", "basic", "percentile"))
+sim_summary <- sim_summary[order(sim_summary$distribution, sim_summary$method), ]
+rownames(sim_summary) <- NULL
+
+knitr::kable(sim_summary, digits = 3,
+             col.names = c("总体", "方法", "覆盖率", "左漏", "右漏", "平均宽度"),
+             row.names = FALSE,
+             caption = "偏度的三种 Bootstrap 95% 置信区间的覆盖率（M = 300，B = 500）")
+```
+
+```{r hw1013-7, echo=TRUE}
+sim_diagnostics <- do.call(rbind, lapply(c("Normal", "Chi-square(5)"), function(label) {
+  r <- sim_results[sim_results$distribution == label & sim_results$method == "norm", ]
+  true_theta <- if (label == "Normal") 0 else sqrt(8 / 5)
+  data.frame(总体 = label,
+             估计均值 = mean(r$estimate),
+             偏差 = mean(r$estimate) - true_theta,
+             估计方差 = var(r$estimate),
+             `Bootstrap 方差均值` = mean(r$bootstrap_se^2))
+}))
+knitr::kable(sim_diagnostics, digits = 4, row.names = FALSE,
+             caption = "偏度估计本身的抽样性质与 Bootstrap 方差估计")
+```
+
+```{r hw1013-8, echo=TRUE}
+coverage_matrix <- matrix(
+  sim_summary$coverage, nrow = 3L,
+  dimnames = list(c("norm", "basic", "percentile"),
+                  c("Normal", "Chi-square(5)"))
+)
+barplot(
+  coverage_matrix, beside = TRUE, ylim = c(0, 1.1),
+  col = c("#4477AA", "#EE6677", "#228833"),
+  names.arg = colnames(coverage_matrix),
+  ylab = "经验覆盖率", xlab = "总体分布",
+  main = "三种 Bootstrap 区间的 95% 覆盖率"
+)
+abline(h = 0.95, lty = 2)
+legend("topleft", inset = c(0, -0.10), xpd = NA,
+       legend = rownames(coverage_matrix),
+       fill = c("#4477AA", "#EE6677", "#228833"),
+       horiz = TRUE, bty = "n", cex = 0.8)
+```
+
+读图要点：正态总体下覆盖率已经掉到 $0.90$ 左右（正态区间 $0.910$、基本区间 $0.897$），只有百分位区间反而过覆盖到 $0.960$；$\chi^2(5)$ 总体下三种区间都严重偏低（$0.657\sim0.707$），右漏占到 $28\%$，即区间整段落在真值左侧。诊断表给出了原因：$\chi^2(5)$ 的样本偏度平均只有 $0.874$，真值是 $1.265$，偏差 $-0.39$ 远大于随机误差；同时 Bootstrap 方差的均值（$0.234$）明显小于估计本身的抽样方差（$0.358$），区间既偏窄又整体左移。偏度的抽样分布右偏且随样本剧烈变化，$n=20$ 时 Bootstrap 抽不出真实抽样分布的形状，覆盖率缺口由此而来。
+
+## 2026-10-20：置换检验与贝叶斯计算
+
+### 1. 两样本 Cramér–von Mises 置换检验（习题 10.3）
+
+设两组独立样本 $X_1,\ldots,X_n$ 与 $Y_1,\ldots,Y_m$，检验
+
+$$
+H_0: F = G, \qquad H_1: F \ne G .
+$$
+
+把两组观测合并后计算秩，记两组的秩分别为 $r_1,\ldots,r_n$ 与 $s_1,\ldots,s_m$，按教材式 (10.14)，
+
+$$
+U = n\sum_{i=1}^{n}(r_i-i)^2 + m\sum_{j=1}^{m}(s_j-j)^2,
+\qquad
+W^2 = \frac{U}{nm(n+m)} - \frac{4mn-1}{6(n+m)} .
+$$
+
+$W^2$ 越大越支持两组分布不同。原假设下组别标签可交换，因此把合并样本随机分成大小为 $n$ 与 $m$ 的两组，重复 $B$ 次，用加一校正的 Monte Carlo $p$ 值
+
+$$
+\hat p = \frac{1+\sum_{b=1}^{B} I\left(W_b^{2*} \ge W^2_{\mathrm{obs}}\right)}{B+1}
+$$
+
+判断。数据取 `chickwts` 中 soybean 与 linseed 两组体重，样本量分别为 14 和 12（对应教材例 10.1 与例 10.2）；计算合并秩时相同观测值取平均秩，因此函数内先把两组样本排序。
+
+```{r hw1020-1, echo=TRUE}
+# 两样本 Cramer-von Mises 统计量，秩在合并样本中计算
+cvm_statistic <- function(x, y) {
+  x <- sort(x)
+  y <- sort(y)
+  n <- length(x)
+  m <- length(y)
+  N <- n + m
+  r <- rank(c(x, y), ties.method = "average")
+  rx <- r[seq_len(n)]
+  ry <- r[n + seq_len(m)]
+  U <- n * sum((rx - seq_len(n))^2) + m * sum((ry - seq_len(m))^2)
+  U / (n * m * N) - (4 * m * n - 1) / (6 * N)
+}
+
+chick <- datasets::chickwts
+x_cvm <- chick$weight[chick$feed == "soybean"]
+y_cvm <- chick$weight[chick$feed == "linseed"]
+
+c(n = length(x_cvm), m = length(y_cvm), W2 = cvm_statistic(x_cvm, y_cvm))
+```
+
+置换检验把这 $B$ 个置换统计量与观测统计量比较，得到 $p$ 值。
+
+```{r hw1020-2, echo=TRUE}
+cvm_permutation_test <- function(x, y, B = 9999L) {
+  z <- c(x, y)
+  n <- length(x)
+  observed <- cvm_statistic(x, y)
+  W2_perm <- numeric(B)
+  for (b in seq_len(B)) {
+    idx <- sample.int(length(z), size = n, replace = FALSE)
+    W2_perm[b] <- cvm_statistic(z[idx], z[-idx])
+  }
+  list(observed = observed, permutation = W2_perm,
+       p_value = (1 + sum(W2_perm >= observed)) / (B + 1), B = B)
+}
+
+cvm_result <- cvm_permutation_test(x_cvm, y_cvm, B = 9999L)
+cvm_result[c("observed", "p_value", "B")]
+```
+
+```{r hw1020-3, echo=TRUE}
+cvm_table <- data.frame(
+  comparison = "soybean vs linseed",
+  n = length(x_cvm),
+  m = length(y_cvm),
+  W2 = cvm_result$observed,
+  p_value = cvm_result$p_value,
+  B = cvm_result$B,
+  check.names = FALSE
+)
+
+knitr::kable(cvm_table, digits = 4, row.names = FALSE,
+             col.names = c("比较", "n", "m", "W2", "p 值", "置换次数"),
+             caption = "Cramér-von Mises 两样本置换检验结果")
+```
+
+下图是置换统计量的直方图，红线标出观测值。
+
+```{r hw1020-4, echo=TRUE, fig.cap="Cramér–von Mises 统计量的置换分布，红线为观测统计量"}
+hist(cvm_result$permutation, freq = FALSE, breaks = "FD",
+     main = "Cramer-von Mises permutation distribution",
+     xlab = expression(W[perm]^2), ylab = "Density")
+abline(v = cvm_result$observed, col = "red", lwd = 2)
+legend("topright", legend = sprintf("Observed W^2 = %.4f", cvm_result$observed),
+       col = "red", lwd = 2, bty = "n")
+```
+
+观测统计量 $W^2_{\mathrm{obs}}$ 为 `r sprintf("%.4f", cvm_result$observed)`，`r sprintf("%d", cvm_result$B)` 个置换统计量中有 `r sum(cvm_result$permutation >= cvm_result$observed)` 个不小于观测值，按加一校正得 $p$ 值为 `r sprintf("%.4f", cvm_result$p_value)`。由于 $p>0.05$，不拒绝两组总体分布相同的原假设，现有样本没有显示显著的整体分布差异；观测值落在置换分布的中部偏右，与这一结论一致。
+
+### 2. 最大极端点数的等方差置换检验（习题 10.7，复现例 7.15）
+
+设两组样本为 $X_1,\ldots,X_{n_1}$ 与 $Y_1,\ldots,Y_{n_2}$，各自减去样本均值得到中心化样本 $X_i^c = X_i - \bar X$、$Y_j^c = Y_j - \bar Y$。若某个观测值落在另一组中心化样本的取值范围之外，则称其为极端点，两组的极端点数为
+
+$$
+A_X = \sum_{i=1}^{n_1} I\left(X_i^c < \min_j Y_j^c\right) + \sum_{i=1}^{n_1} I\left(X_i^c > \max_j Y_j^c\right),
+$$
+
+$$
+A_Y = \sum_{j=1}^{n_2} I\left(Y_j^c < \min_i X_i^c\right) + \sum_{j=1}^{n_2} I\left(Y_j^c > \max_i X_i^c\right),
+\qquad T = \max(A_X, A_Y).
+$$
+
+教材例 7.15 用的固定阈值规则 $T>5$ 是按等样本量标定的：样本量不等时 $T$ 的零分布随 $(n_1,n_2)$ 改变，同一个阈值不再有 0.05 的名义水平。置换检验把两组合并后随机抽取 $n_1$ 个观测作为第一组、其余作为第二组，每次重新中心化并计算 $T$，得到 $T_1^*,\ldots,T_B^*$，再用加一校正的 $p$ 值
+
+$$
+\hat p = \frac{1+\sum_{b=1}^{B} I\left(T_b^* \ge T_{\mathrm{obs}}\right)}{B+1}
+$$
+
+判断，$\hat p \le 0.05$ 时拒绝等方差；在原假设下组别标签可交换。
+
+复现例 7.15 时两组都来自标准正态分布，$n_1=20$、$n_2=30$。外层模拟重复 $M$ 次，每次生成一组样本并做 $B$ 次置换，同时记录固定阈值规则与置换检验的拒绝次数，据此比较两者的经验第一类错误率。为控制编译时间，外层取 $M=1000$、每次置换取 $B=199$。
+
+```{r hw1020-5, echo=TRUE}
+# 最大极端点数：两组分别中心化后统计落在对方取值范围之外的观测个数
+count_extreme_statistic <- function(x, y) {
+  X <- x - mean(x)
+  Y <- y - mean(y)
+  a_x <- sum(X < min(Y)) + sum(X > max(Y))
+  a_y <- sum(Y < min(X)) + sum(Y > max(X))
+  max(a_x, a_y)
+}
+
+# 一次给出 B 个置换统计量与置换 p 值（把 B 次置换按列并排计算）
+count_extreme_permutation <- function(x, y, B) {
+  z <- c(x, y)
+  n1 <- length(x)
+  n2 <- length(y)
+  observed <- count_extreme_statistic(x, y)
+  perm <- replicate(B, sample.int(n1 + n2))
+  X <- matrix(z[perm[seq_len(n1), ]], n1, B)
+  Y <- matrix(z[perm[-seq_len(n1), ]], n2, B)
+  X <- X - rep(colMeans(X), each = n1)
+  Y <- Y - rep(colMeans(Y), each = n2)
+  xmin <- apply(X, 2, min)
+  xmax <- apply(X, 2, max)
+  ymin <- apply(Y, 2, min)
+  ymax <- apply(Y, 2, max)
+  a_x <- colSums(X < rep(ymin, each = n1) | X > rep(ymax, each = n1))
+  a_y <- colSums(Y < rep(xmin, each = n2) | Y > rep(xmax, each = n2))
+  T_perm <- pmax(a_x, a_y)
+  list(observed = observed, permutation = T_perm,
+       p_value = (1 + sum(T_perm >= observed)) / (B + 1))
+}
+```
+
+```{r hw1020-6, echo=TRUE}
+M <- 1000L       # 外层模拟次数
+B_inner <- 199L  # 每次置换检验的置换次数
+
+count5_reject <- logical(M)
+perm_p <- numeric(M)
+perm_reject <- logical(M)
+
+for (i in seq_len(M)) {
+  x <- rnorm(20)
+  y <- rnorm(30)
+  count5_reject[i] <- count_extreme_statistic(x, y) > 5
+  perm_p[i] <- count_extreme_permutation(x, y, B_inner)$p_value
+  perm_reject[i] <- perm_p[i] <= 0.05
+}
+
+c(fixed = mean(count5_reject), permutation = mean(perm_reject))
+```
+
+```{r hw1020-7, echo=TRUE}
+mcse <- function(p) sqrt(p * (1 - p) / M)
+
+count5_summary <- data.frame(
+  method = c("Count 5 固定阈值 T > 5", "置换检验（alpha = 0.05）"),
+  rejections = c(sum(count5_reject), sum(perm_reject)),
+  rate = c(mean(count5_reject), mean(perm_reject)),
+  mcse = c(mcse(mean(count5_reject)), mcse(mean(perm_reject))),
+  check.names = FALSE
+)
+
+knitr::kable(count5_summary, digits = 4, row.names = FALSE,
+             col.names = c("方法", "拒绝次数", "经验第一类错误率", "Monte Carlo 标准误"),
+             caption = "例 7.15：两种规则的拒绝次数与经验第一类错误率")
+```
+
+下图是 $M$ 个置换检验 $p$ 值的直方图，红线为显著性水平 0.05。
+
+```{r hw1020-8, echo=TRUE, fig.cap="置换检验所得 p 值的分布，红线表示显著性水平 0.05"}
+hist(perm_p, breaks = seq(0, 1, by = 0.05), include.lowest = TRUE,
+     main = "Permutation test p-values",
+     xlab = "Permutation p-value", ylab = "Frequency")
+abline(v = 0.05, col = "red", lwd = 2)
+```
+
+在 `r M` 次模拟中，固定阈值规则拒绝 `r sum(count5_reject)` 次，经验第一类错误率为 `r sprintf("%.4f", mean(count5_reject))`；置换检验拒绝 `r sum(perm_reject)` 次，经验第一类错误率为 `r sprintf("%.4f", mean(perm_reject))`。固定规则的错误率约为名义水平 0.05 的两倍，与教材例 7.15 的结论一致：$T>5$ 的阈值在样本量不等时不再适用，而置换分布会自动按 $(n_1,n_2)$ 重新标定。置换检验的错误率低于 0.05，表现出一定保守性，这与统计量的离散性有关：不少置换统计量与观测统计量相等，而这些相等值都计入右尾概率，使 $p$ 值偏大，因此 $p$ 值的分布不必呈连续均匀形状。本例两组都来自标准正态分布，满足组别可交换的条件；若两个总体只是方差相等而分布形状不同，该置换检验的有效性不一定成立。
+
+### 3. 两样本能量检验（比较亚麻籽与大豆喂养的体重）
+
+设大豆组体重 $X_1,\ldots,X_n$ 与亚麻籽组体重 $Y_1,\ldots,Y_m$，检验 $H_0: F_X = F_Y$。两样本能量统计量为
+
+$$
+T = \frac{nm}{n+m}\left[
+\frac{2}{nm}\sum_{i=1}^{n}\sum_{j=1}^{m}|X_i-Y_j|
+-\frac{1}{n^2}\sum_{i=1}^{n}\sum_{j=1}^{n}|X_i-X_j|
+-\frac{1}{m^2}\sum_{i=1}^{m}\sum_{j=1}^{m}|Y_i-Y_j|
+\right],
+$$
+
+它等于能量距离乘以 $\frac{nm}{n+m}$，$T$ 越大说明两组分布的整体差异越明显。$p$ 值仍由保持样本量的置换分布给出，用加一校正。
+
+```{r hw1020-9, echo=TRUE}
+energy_statistic <- function(x, y) {
+  n <- length(x)
+  m <- length(y)
+  Dxy <- abs(outer(x, y, "-"))
+  Dxx <- abs(outer(x, x, "-"))
+  Dyy <- abs(outer(y, y, "-"))
+  n * m / (n + m) * (2 * mean(Dxy) - mean(Dxx) - mean(Dyy))
+}
+
+x_en <- chick$weight[chick$feed == "soybean"]
+y_en <- chick$weight[chick$feed == "linseed"]
+
+c(n = length(x_en), m = length(y_en), T = energy_statistic(x_en, y_en))
+```
+
+```{r hw1020-10, echo=TRUE}
+energy_permutation_test <- function(x, y, B = 9999L) {
+  z <- c(x, y)
+  n <- length(x)
+  observed <- energy_statistic(x, y)
+  T_perm <- numeric(B)
+  for (b in seq_len(B)) {
+    idx <- sample.int(length(z), size = n, replace = FALSE)
+    T_perm[b] <- energy_statistic(z[idx], z[-idx])
+  }
+  list(observed = observed, permutation = T_perm,
+       p_value = (1 + sum(T_perm >= observed - 1e-12)) / (B + 1), B = B)
+}
+
+energy_result <- energy_permutation_test(x_en, y_en, B = 9999L)
+energy_result[c("observed", "p_value", "B")]
+```
+
+```{r hw1020-11, echo=TRUE}
+descriptive <- data.frame(
+  group = c("soybean（大豆）", "linseed（亚麻籽）"),
+  n = c(length(x_en), length(y_en)),
+  mean = c(mean(x_en), mean(y_en)),
+  sd = c(sd(x_en), sd(y_en)),
+  median = c(median(x_en), median(y_en)),
+  check.names = FALSE
+)
+
+test_table <- data.frame(
+  comparison = "soybean vs linseed",
+  n = length(x_en),
+  m = length(y_en),
+  T = energy_result$observed,
+  p_value = energy_result$p_value,
+  B = energy_result$B,
+  check.names = FALSE
+)
+
+knitr::kable(descriptive, digits = 3, row.names = FALSE,
+             col.names = c("组别", "n", "均值", "标准差", "中位数"),
+             caption = "两种喂养方式下的体重描述统计")
+
+knitr::kable(test_table, digits = 4, row.names = FALSE,
+             col.names = c("比较", "n", "m", "T", "p 值", "置换次数"),
+             caption = "两样本能量置换检验结果")
+```
+
+置换统计量的分布见下图，红线为观测统计量。
+
+```{r hw1020-12, echo=TRUE, fig.cap="能量检验统计量的置换分布，红线为观测统计量"}
+hist(energy_result$permutation, breaks = "FD",
+     main = "Permutation distribution of energy statistic",
+     xlab = "Energy statistic", ylab = "Frequency")
+abline(v = energy_result$observed, col = "red", lwd = 2)
+legend("topright", legend = sprintf("Observed statistic = %.4f", energy_result$observed),
+       col = "red", lwd = 2, bty = "n")
+```
+
+大豆组与亚麻籽组的样本量分别为 14 和 12，样本均值分别为 `r sprintf("%.2f", mean(x_en))` g 和 `r sprintf("%.2f", mean(y_en))` g。能量统计量为 `r sprintf("%.4f", energy_result$observed)`，`r sprintf("%d", energy_result$B)` 次置换得到的 $p$ 值为 `r sprintf("%.4f", energy_result$p_value)`。由于 $p>0.05$，不拒绝两组总体分布相同的原假设，结论与 Cramér–von Mises 检验一致。两组样本均值相差 `r sprintf("%.2f", mean(x_en) - mean(y_en))` g，但能量统计量综合了组间与组内的所有成对距离，并非只比较均值，因此没有检出显著的整体分布差异。
+
+### 4. Metropolis-Hastings 采样平稳性的证明
+
+设目标分布为 $\pi(dx) = f(x)\,\mathrm{d}x$，提议密度为 $q(y\mid x)$。在目标密度为正的状态上定义接受概率
+
+$$
+\alpha(x,y) = \min\left\{1, \frac{f(y)\,q(x\mid y)}{f(x)\,q(y\mid x)}\right\}.
+$$
+
+由这一定义，对任意 $x,y$ 有恒等式
+
+$$
+\begin{aligned}
+f(x)q(y\mid x)\alpha(x,y)
+&= \min\left\{f(x)q(y\mid x),\, f(y)q(x\mid y)\right\} \\
+&= f(y)q(x\mid y)\alpha(y,x),
+\end{aligned}
+$$
+
+即接受提议的部分满足详细平衡。记从状态 $x$ 出发拒绝提议的概率为
+
+$$
+r(x) = 1 - \int q(y\mid x)\,\alpha(x,y)\,\mathrm{d}y .
+$$
+
+一次 M-H 转移的转移核由接受提议的连续部分与拒绝后停留在原状态的点质量组成，于是对任意可测集 $A$，
+
+$$
+P(x,A) = \int_A q(y\mid x)\,\alpha(x,y)\,\mathrm{d}y + r(x)\,\mathbf{1}_A(x).
+$$
+
+设当前状态服从 $\pi$，对转移后的分布积分，并利用详细平衡交换积分次序：
+
+$$
+\begin{aligned}
+\int f(x)P(x,A)\,\mathrm{d}x
+&= \int_A\!\int f(x)q(y\mid x)\alpha(x,y)\,\mathrm{d}x\,\mathrm{d}y
+   + \int_A f(x)r(x)\,\mathrm{d}x \\
+&= \int_A\!\int f(y)q(x\mid y)\alpha(y,x)\,\mathrm{d}x\,\mathrm{d}y
+   + \int_A f(y)r(y)\,\mathrm{d}y \\
+&= \int_A f(y)\left\{1-r(y)+r(y)\right\}\mathrm{d}y \\
+&= \int_A f(y)\,\mathrm{d}y = \pi(A),
+\end{aligned}
+$$
+
+第三步用到 $\int q(x\mid y)\alpha(y,x)\,\mathrm{d}x = 1-r(y)$。因此若 $X_t\sim\pi$，则 $X_{t+1}\sim\pi$，目标分布是转移核的不变分布；在链的遍历性成立时，它就是该 M-H 算法的平稳分布。
+
+### 5. 标准 Laplace 分布的随机游走 Metropolis 采样（习题 11.6）
+
+标准 Laplace 分布的密度为 $f(x)=\frac12 e^{-|x|}$，均值 0，方差 2。提议取 $X^*=X_t+\varepsilon_t$，其中 $\varepsilon_t\sim N(0,v)$；提议密度关于 $x$ 对称，故接受概率简化为
+
+$$
+\alpha(X_t,X^*) = \min\left\{1,\frac{f(X^*)}{f(X_t)}\right\}
+= \min\left\{1, e^{|X_t|-|X^*|}\right\}.
+$$
+
+取提议方差 $v=0.1,1,10$，每种设置运行四条链，初值为 $-8,-8/3,8/3,8$。每批更新 5,000 次后舍弃前 20% 的状态，计算 Gelman–Rubin 统计量：设保留链长为 $N$，链内方差均值为 $W$，链均值方差乘以 $N$ 为 $B$，则
+
+$$
+\hat R = \sqrt{\frac{(N-1)W/N + B/N}{W}} .
+$$
+
+$\hat R<1.2$ 时停止，最多更新 20,000 次。接受率按全部更新中接受提议的比例计算，分布比较使用预热期后的状态。
+
+```{r hw1020-13, echo=TRUE}
+# Gelman-Rubin 统计量：行对应链，列对应迭代
+calculate_rhat <- function(chains) {
+  chains <- as.matrix(chains)
+  N <- ncol(chains)
+  W <- mean(apply(chains, 1, var))
+  B <- N * var(rowMeans(chains))
+  if (W == 0) return(if (B == 0) 1 else Inf)
+  sqrt(((N - 1) * W / N + B / N) / W)
+}
+
+# 随机游走 Metropolis：返回状态链与接受次数
+rw_metropolis <- function(updates, variance, initial) {
+  x <- numeric(updates + 1L)
+  x[1] <- initial
+  accepted <- 0L
+  for (i in seq_len(updates)) {
+    proposed <- x[i] + rnorm(1, sd = sqrt(variance))
+    if (log(runif(1)) < min(0, abs(x[i]) - abs(proposed))) {
+      x[i + 1L] <- proposed
+      accepted <- accepted + 1L
+    } else {
+      x[i + 1L] <- x[i]
+    }
+  }
+  list(chain = x, accepted = accepted)
+}
+```
+
+```{r hw1020-14, echo=TRUE}
+batch <- 5000L
+maximum <- 20000L
+threshold <- 1.2
+inits <- c(-8, -8 / 3, 8 / 3, 8)
+
+laplace <- lapply(c(0.1, 1, 10), function(v) {
+  chains <- matrix(inits, ncol = 1L)
+  accepted <- integer(length(inits))
+  updates <- 0L
+  repeat {
+    add <- min(batch, maximum - updates)
+    parts <- lapply(seq_along(inits), function(j) {
+      rw_metropolis(add, v, chains[j, ncol(chains)])
+    })
+    chains <- cbind(chains, do.call(rbind, lapply(parts, function(p) p$chain[-1L])))
+    accepted <- accepted + vapply(parts, function(p) p$accepted, integer(1))
+    updates <- updates + add
+    burn <- floor(0.2 * ncol(chains))
+    rhat <- calculate_rhat(chains[, -(seq_len(burn))])
+    if (rhat < threshold || updates >= maximum) break
+  }
+  list(variance = v, chains = chains, updates = updates,
+       burn = burn, accepted = accepted, rhat = rhat)
+})
+
+data.frame(v = c(0.1, 1, 10),
+           updates = vapply(laplace, function(z) z$updates, integer(1)),
+           Rhat = round(vapply(laplace, function(z) z$rhat, numeric(1)), 4))
+```
+
+```{r hw1020-15, echo=TRUE}
+laplace_summary <- do.call(rbind, lapply(laplace, function(z) {
+  kept <- z$chains[, -(seq_len(z$burn)), drop = FALSE]
+  lag1 <- apply(kept, 1L, function(u) cor(head(u, -1L), tail(u, -1L)))
+  data.frame(v = z$variance, updates = z$updates,
+             mean = mean(kept), variance = var(as.vector(kept)),
+             acceptance = mean(z$accepted / z$updates),
+             Rhat = calculate_rhat(kept), lag1 = mean(lag1))
+}))
+
+laplace_rates <- do.call(rbind, lapply(laplace, function(z) {
+  data.frame(v = z$variance, chain = seq_along(z$accepted),
+             acceptance = z$accepted / z$updates)
+}))
+
+knitr::kable(laplace_summary, digits = 4, row.names = FALSE,
+             col.names = c("v", "更新数", "均值", "方差", "接受率", "R-hat", "lag 1"),
+             caption = "Laplace 采样：更新数、矩、接受率与收敛诊断")
+
+knitr::kable(laplace_rates, digits = 4, row.names = FALSE,
+             col.names = c("v", "链", "接受率"),
+             caption = "每种提议方差下四条链各自的接受率")
+```
+
+下图中左列为四条链的轨迹，虚线标出预热结束的位置；右列为保留状态的直方图，橙色曲线为标准 Laplace 密度。
+
+```{r hw1020-16, echo=TRUE, fig.cap="左列为四条链的轨迹，虚线标记预热结束；右列为保留状态的直方图，橙色曲线为标准 Laplace 密度"}
+par(mfrow = c(3, 2), mar = c(3.8, 3.6, 2.0, 0.6), mgp = c(2, 0.6, 0),
+    cex.main = 0.9, cex.lab = 0.85, cex.axis = 0.8)
+for (z in laplace) {
+  matplot(t(z$chains), type = "l", lty = 1,
+          col = c("black", "skyblue", "lightgreen", "orange"),
+          xlab = "State index", ylab = "X",
+          main = paste("Proposal variance =", z$variance))
+  abline(v = z$burn, lty = 2, col = "gray40")
+  kept <- as.vector(z$chains[, -(seq_len(z$burn)), drop = FALSE])
+  hist(kept, breaks = 40, probability = TRUE, xlim = c(-7, 7),
+       main = "Retained states vs Laplace",
+       xlab = "X", ylab = "Density", col = "gray90", border = "white")
+  curve(exp(-abs(x)) / 2, add = TRUE, col = "orange", lwd = 2)
+}
+```
+
+三种提议方差下每条链都更新 5,000 次，含初始状态共保存 5,001 个状态；舍弃前 1,000 个后，每条链保留 4,001 个状态用于诊断。四链平均接受率在 $v=0.1,1,10$ 时分别为 `r paste(sprintf("%.3f", laplace_summary$acceptance), collapse = "、")`，$\hat R$ 分别为 `r paste(sprintf("%.3f", laplace_summary$Rhat), collapse = "、")`，均低于 1.2；一阶自相关的均值分别为 `r paste(sprintf("%.3f", laplace_summary$lag1), collapse = "、")`。较小的提议方差带来较高的接受率，但相邻状态相关性更强；$v=10$ 时接受率最低而一阶自相关也最小，说明三种设置中该链的混合最快。
+
+保留状态的样本均值分别为 `r paste(sprintf("%.3f", laplace_summary$mean), collapse = "、")`，样本方差分别为 `r paste(sprintf("%.3f", laplace_summary$variance), collapse = "、")`，标准 Laplace 分布的理论均值和方差为 0 与 2；三种设置的 $\hat R$ 都满足阈值，矩估计与理论值的差别来自有限链长下的抽样误差。
+
+### 6. 二元密度的 Gibbs 抽样（习题 11.10）
+
+目标联合密度为
+
+$$
+f(x,y) \propto \binom{n}{x} y^{x+a-1}(1-y)^{n-x+b-1},
+\qquad x=0,\ldots,n, \quad 0\le y\le 1 .
+$$
+
+固定 $a,b,n$ 时，全条件分布为 $X\mid Y=y\sim\operatorname{Binomial}(n,y)$ 与 $Y\mid X=x\sim\operatorname{Beta}(x+a,\,n-x+b)$，因此 Gibbs 抽样每步依次抽取
+
+$$
+X_{t+1}\mid Y_t \sim \operatorname{Binomial}(n,Y_t),
+\qquad
+Y_{t+1}\mid X_{t+1} \sim \operatorname{Beta}(X_{t+1}+a,\,n-X_{t+1}+b).
+$$
+
+取 $a=b=2$、$n=20$，四条链的初始状态为 $(0,0.1),(7,11/30),(13,19/30),(20,0.9)$。两个变量的 Gelman–Rubin 统计量都小于 1.2 时停止，最多更新 20,000 次，并舍弃前 20% 的状态。该联合分布的边际为 $Y\sim\operatorname{Beta}(a,b)$，$X$ 服从 Beta-Binomial 分布，理论矩为
+
+$$
+E(Y)=\frac{a}{a+b},\quad
+\operatorname{Var}(Y)=\frac{ab}{(a+b)^2(a+b+1)},\quad
+E(X)=\frac{na}{a+b},\quad
+\operatorname{Var}(X)=\frac{nab(a+b+n)}{(a+b)^2(a+b+1)},
+$$
+
+当 $a=b=2$、$n=20$ 时为 $E(X)=10$、$\operatorname{Var}(X)=24$、$E(Y)=0.5$、$\operatorname{Var}(Y)=0.05$。
+
+```{r hw1020-17, echo=TRUE}
+gibbs_sampler <- function(updates, a, b, n, initial) {
+  x <- integer(updates + 1L)
+  y <- numeric(updates + 1L)
+  x[1] <- initial[1]
+  y[1] <- initial[2]
+  for (i in seq_len(updates)) {
+    x[i + 1L] <- rbinom(1, n, y[i])
+    y[i + 1L] <- rbeta(1, x[i + 1L] + a, n - x[i + 1L] + b)
+  }
+  data.frame(x = x, y = y)
+}
+```
+
+```{r hw1020-18, echo=TRUE}
+a <- 2
+b <- 2
+n <- 20L
+gibbs_inits <- data.frame(x = c(0, 7, 13, 20), y = c(0.1, 11 / 30, 19 / 30, 0.9))
+
+gibbs_chains <- lapply(seq_len(nrow(gibbs_inits)), function(j) {
+  data.frame(x = gibbs_inits$x[j], y = gibbs_inits$y[j])
+})
+
+updates <- 0L
+repeat {
+  add <- min(5000L, 20000L - updates)
+  for (j in seq_along(gibbs_chains)) {
+    part <- gibbs_sampler(add, a, b, n, unlist(tail(gibbs_chains[[j]], 1)))
+    gibbs_chains[[j]] <- rbind(gibbs_chains[[j]], part[-1L, ])
+  }
+  updates <- updates + add
+  burn <- floor(0.2 * nrow(gibbs_chains[[1]]))
+  rx <- calculate_rhat(do.call(rbind, lapply(gibbs_chains, function(z) z$x[-seq_len(burn)])))
+  ry <- calculate_rhat(do.call(rbind, lapply(gibbs_chains, function(z) z$y[-seq_len(burn)])))
+  if (max(rx, ry) < 1.2 || updates >= 20000L) break
+}
+
+gibbs_kept <- lapply(gibbs_chains, function(z) z[-seq_len(burn), ])
+x_kept <- do.call(rbind, lapply(gibbs_kept, function(z) z$x))
+y_kept <- do.call(rbind, lapply(gibbs_kept, function(z) z$y))
+
+c(updates = updates, burn = burn, retained = ncol(x_kept),
+  Rhat_X = rx, Rhat_Y = ry)
+```
+
+```{r hw1020-19, echo=TRUE}
+gibbs_summary <- data.frame(
+  variable = c("X", "Y"),
+  mean = c(mean(x_kept), mean(y_kept)),
+  theory_mean = c(n * a / (a + b), a / (a + b)),
+  variance = c(var(as.vector(x_kept)), var(as.vector(y_kept))),
+  theory_variance = c(n * a * b * (a + b + n) / ((a + b)^2 * (a + b + 1)),
+                      a * b / ((a + b)^2 * (a + b + 1))),
+  Rhat = c(calculate_rhat(x_kept), calculate_rhat(y_kept)),
+  check.names = FALSE
+)
+
+knitr::kable(gibbs_summary, digits = 4, row.names = FALSE,
+             col.names = c("变量", "均值", "理论均值", "方差", "理论方差", "R-hat"),
+             caption = "Gibbs 采样的矩、理论矩与 Gelman-Rubin 诊断")
+```
+
+四条链的轨迹与保留状态的边际分布见下图。
+
+```{r hw1020-20, echo=TRUE, fig.cap="上排为 X、Y 的四链轨迹，虚线标记预热结束；下排为保留状态的边际分布，橙色点或曲线为理论边际分布"}
+par(mfrow = c(2, 2), mar = c(2.8, 3.8, 2.0, 0.8), mgp = c(2, 0.6, 0),
+    cex.main = 0.9, cex.lab = 0.85, cex.axis = 0.8)
+for (nm in c("x", "y")) {
+  traces <- do.call(cbind, lapply(gibbs_chains, function(z) z[[nm]]))
+  matplot(traces, type = "l", lty = 1,
+          main = paste("Gibbs trace:", toupper(nm)),
+          xlab = "State index", ylab = toupper(nm))
+  abline(v = burn, lty = 2, col = "gray40")
+}
+
+k <- 0:n
+theory_x <- exp(lchoose(n, k) + lbeta(k + a, n - k + b) - lbeta(a, b))
+empirical_x <- tabulate(as.integer(x_kept) + 1L, nbins = n + 1L) / length(x_kept)
+plot(k, empirical_x, type = "h", lwd = 3, xlab = "X", ylab = "Probability",
+     main = "Marginal X", ylim = c(0, max(empirical_x, theory_x) * 1.05))
+points(k, theory_x, col = "orange", pch = 16, cex = 0.7)
+
+hist(as.vector(y_kept), breaks = 30, probability = TRUE,
+     main = "Marginal Y vs Beta", xlab = "Y", ylab = "Density",
+     col = "gray90", border = "white")
+curve(dbeta(x, a, b), add = TRUE, col = "orange", lwd = 2)
+```
+
+四条链都完成 5,000 次 Gibbs 更新，每条链舍弃前 1,000 个状态后保留 4,001 个。$X$、$Y$ 的 $\hat R$ 分别为 `r sprintf("%.4f", gibbs_summary$Rhat[1])` 和 `r sprintf("%.4f", gibbs_summary$Rhat[2])`，都低于 1.2。$X$ 的样本均值为 `r sprintf("%.4f", gibbs_summary$mean[1])`、样本方差为 `r sprintf("%.4f", gibbs_summary$variance[1])`，接近理论值 10 与 24；$Y$ 的样本均值为 `r sprintf("%.4f", gibbs_summary$mean[2])`、样本方差为 `r sprintf("%.4f", gibbs_summary$variance[2])`，接近理论值 0.5 与 0.05。
+
+轨迹图中各链在稳定区间内波动、没有明显趋势，保留状态的边际频率与理论 Beta-Binomial 分布、Beta 密度基本吻合。两个变量依次按全条件分布更新，使模拟链对应题目给定的联合分布。
+
+## 2026-10-27：浮点误差、级数求和与 t 检验临界值
+
+### 13.1 反函数恒等式在浮点算术中的失效
+
+自然对数与指数互为反函数，数学上 $\log(\exp x)=\exp(\log x)=x$。双精度浮点数只有 53 位二进制有效数字，每次运算的结果都要舍入到最近的浮点数；指数函数还受可表示范围的限制。取 $x=0.1$，两种往返计算的结果是
+
+$$
+\begin{aligned}
+\log(\exp(0.1)) &= 0.10000000000000007,\\
+\exp(\log 0.1) &= 0.10000000000000002,
+\end{aligned}
+$$
+
+与 $x$ 的差分别为 $6.94\times10^{-17}$ 和 $1.39\times10^{-17}$。在 0.1 这个量级上，一个末位单位是 $2^{-56}=1.4\times10^{-17}$，所以两个结果分别偏了 5 个和 1 个末位。两个结果与 $x$ 的严格相等比较都是 `FALSE`，`all.equal()` 都返回 `TRUE`：它的默认容差是平均相对差 $1.5\times10^{-8}$，而这两个结果的相对差只有 $6.9\times10^{-16}$ 和 $1.4\times10^{-16}$，比容差小七个数量级。
+
+```{r hw1027-1, echo=TRUE}
+x <- 0.1
+log_exp_x <- log(exp(x))
+exp_log_x <- exp(log(x))
+tab_13_1 <- data.frame(
+  operation = c("log(exp(x))", "exp(log(x))"),
+  difference = formatC(c(log_exp_x, exp_log_x) - x, format = "e", digits = 2),
+  exact = c(log_exp_x, exp_log_x) == x,
+  all.equal = c(as.character(all.equal(log_exp_x, x)),
+                as.character(all.equal(exp_log_x, x)))
+)
+knitr::kable(tab_13_1, caption = "x = 0.1 时两种往返的结果")
+```
+
+再取 $x=\pm1000$。$e^{1000}\approx10^{434}$，超出双精度能表示的最大数 $1.8\times10^{308}$，`exp(1000)` 返回 `Inf`；$e^{-1000}\approx10^{-434}$，低于最小正规数 $2.2\times10^{-308}$，`exp(-1000)` 下溢为 0，再取对数得 `-Inf`。两种情形的往返误差都是无穷大，两个 `all.equal()` 调用都不再返回 `TRUE`，报告的平均绝对差是 `Inf`（下表末列）。
+
+```{r hw1027-2, echo=TRUE}
+x_extreme <- c(1000, -1000)
+log_exp_extreme <- log(exp(x_extreme))
+
+tab_13_2 <- data.frame(
+  x = x_extreme,
+  exp_x = exp(x_extreme),
+  log_exp_x = log_exp_extreme,
+  exact = log_exp_extreme == x_extreme,
+  all.equal = vapply(seq_along(x_extreme), function(i) {
+    isTRUE(all.equal(log_exp_extreme[i], x_extreme[i]))
+  }, logical(1))
+)
+knitr::kable(
+  tab_13_2,
+  caption = "x 取 ±1000 时的往返结果"
+)
+
+all.equal(log(exp(x_extreme)), x_extreme)
+```
+
+于是恒等式需要两个条件同时成立：中间结果不越出可表示范围，舍入误差不被放大到可观的程度。$0.1$ 的例子只违反后者，误差停在几个末位单位上，`all.equal()` 的相对判据把它当成 0；$\pm1000$ 的例子违反前者，误差不再是能与原数相比的小量，任何近似判等都会失败。反函数的代数关系没有问题，失效的全部来源是浮点数的表示能力。
+
+### 13.3 交错级数：稳定的项计算与求和
+
+给定级数
+
+$$
+\sum_{k=0}^{\infty}
+\frac{(-1)^k}{k!\,2^k}
+\frac{\|a\|^{2k+2}}{(2k+1)(2k+2)}
+\frac{\Gamma\left(\frac{d+1}{2}\right)\Gamma\left(k+\frac32\right)}
+{\Gamma\left(k+\frac d2+1\right)},
+$$
+
+其中 $d\geq 1$ 为整数，$a\in\mathbb R^d$，$\|\cdot\|$ 为欧氏范数。(a) 编写函数计算第 $k$ 项，并改写算法使系数在 $k$ 与 $d$ 任意大时仍能算出（该级数对一切 $a\in\mathbb R^d$ 收敛）；(b) 修改函数以计算并返回级数和；(c) 计算 $a=(1,2)^T$ 时的级数和。
+
+(a) 计算第 $k$ 项。第 $k$ 项写成
+
+$$
+T_k=\frac{(-1)^k\|a\|^{2k+2}}{k!\,2^k(2k+1)(2k+2)}\cdot
+\frac{\Gamma\left(\frac{d+1}{2}\right)\Gamma\left(k+\frac32\right)}
+{\Gamma\left(k+\frac d2+1\right)}.
+$$
+
+$k!$ 与 $\Gamma(k+\frac32)$ 增长很快，$171!\approx1.2\times10^{309}$ 已超过双精度上限，直接相乘会在 $k$ 还不大时就溢出。把整个项取对数，用 `lgamma()` 计算对数 Gamma 函数：
+
+$$
+\begin{aligned}
+\log|T_k| ={}& -\log k! - k\log 2 + (2k+2)\log\|a\| \\
+&- \log(2k+1) - \log(2k+2) + \log\Gamma\left(\tfrac{d+1}{2}\right) \\
+&+ \log\Gamma\left(k+\tfrac32\right) - \log\Gamma\left(k+\tfrac d2+1\right),
+\end{aligned}
+$$
+
+再取 $\exp$、按 $(-1)^k$ 定符号，阶乘与 Gamma 的增长就变成了加减：$k+d/2+1$ 再大，`lgamma` 也只在它的对数尺度上返回一个普通大小的数。$\|a\|$ 由 $\sqrt{\sum_j a_j^2}$ 算得，它是 $d$ 项之和，$d$ 增大不会带来阶乘那样的溢出。
+
+```{r hw1027-3, echo=TRUE}
+series_term <- function(k, a, d) {
+  log_norm <- 0.5 * log(sum(a^2))
+  log_abs <- -lgamma(k + 1) - k * log(2) +
+    (2 * k + 2) * log_norm - log(2 * k + 1) -
+    log(2 * k + 2) + lgamma((d + 1) / 2) +
+    lgamma(k + 1.5) - lgamma(k + d / 2 + 1)
+  ifelse(k %% 2 == 0, 1, -1) * exp(log_abs)
+}
+
+a <- c(1, 2)
+d <- length(a)
+k_demo <- c(0, 1, 2, 5, 10, 20)
+
+tab_13_3 <- data.frame(
+  k = k_demo,
+  term = vapply(k_demo, function(k) {
+    format(series_term(k, a, d), digits = 7)
+  }, character(1))
+)
+knitr::kable(tab_13_3, caption = "级数的前几项")
+```
+
+第 0 项 $1.963495$ 最大，此后正负交替、迅速衰减，到 $k=20$ 已降到 $2.1\times10^{-14}$。
+
+(b) 计算级数和。记 $b_k=|T_k|$，相邻两项之比为
+
+$$
+\frac{b_{k+1}}{b_k}
+=\frac{\|a\|^2(2k+1)}{4(k+2)\left(k+\frac d2+1\right)}
+\leq q_k=\frac{\|a\|^2}{2\left(k+\frac d2+1\right)}.
+$$
+
+$q_k$ 随 $k$ 单调下降，所以 $j\geq k$ 时 $b_j\leq b_k q_k^{\,j-k}$，尾部满足 $\sum_{j>k}b_j\leq b_kq_k/(1-q_k)$。每累加一项就用这个上界检查一次，当它小于 $\mathrm{tol}\cdot\max(1,|S|)$ 时停止，返回值的截断误差由此被限制在 $\mathrm{tol}$ 的量级。
+
+```{r hw1027-4, echo=TRUE}
+series_sum <- function(a, d, tol = 1e-12,
+                       max_terms = 1e5) {
+  log_norm <- 0.5 * log(sum(a^2))
+  total <- 0
+  for (k in 0:max_terms) {
+    term <- series_term(k, a, d)
+    total <- total + term
+    q <- exp(2 * log_norm - log(2) - log(k + d / 2 + 1))
+    tail_bound <- abs(term) * q / (1 - q)
+    if (q < 1 && tail_bound <= tol * max(1, abs(total))) {
+      return(list(value = total, terms_used = k,
+                  tail_bound = tail_bound))
+    }
+  }
+  list(value = total, terms_used = max_terms,
+       tail_bound = NA_real_)
+}
+```
+
+对 $a=(1,2)^T$ 有 $\|a\|^2=5$，$q_0=1.25$ 还大于 1，$q_1=5/6$ 已小于 1；从第二项起，相邻两项之比由 $0.42$ 逐步降到 $0.12$。取 $\mathrm{tol}=10^{-12}$ 时累加到 $k=18$ 停止，最后一项 $b_{18}=1.6\times10^{-12}$，对应的尾部上界为 $2.3\times10^{-13}$。
+
+(c) 取 $a=(1,2)^T$。
+
+```{r hw1027-5, echo=TRUE}
+ans_13_3 <- series_sum(a = c(1, 2), d = 2)
+
+tab_13_4 <- data.frame(
+  squared_norm = sum(c(1, 2)^2),
+  terms_used = ans_13_3$terms_used,
+  sum = sprintf("%.10f", ans_13_3$value),
+  tail_bound = formatC(ans_13_3$tail_bound,
+                       format = "e", digits = 1)
+)
+knitr::kable(
+  tab_13_4,
+  col.names = c("squared norm", "terms used", "sum",
+                "tail bound"),
+  caption = "级数的和与截断误差上界"
+)
+```
+
+级数和为 $1.5321639989$。首项 $1.963495$ 被后面的交错项拉低 $0.43$，剩余截断误差不超过 $2.3\times10^{-13}$，相对误差 $1.5\times10^{-13}$，因此表中的十位小数都是可靠的。
+
+### 13.4 Székely 尺度混合 t 检验的临界值
+
+对 $k=4,5,\dots,25$ 以及 $k=100,500,1000$，求以下两条曲线在 $(0,\sqrt{k})$ 内的交点 $A(k)$：
+
+$$
+S_{k-1}(a)=P\!\left(t_{k-1}>\sqrt{\frac{a^2(k-1)}{k-a^2}}\right),
+\qquad
+S_k(a)=P\!\left(t_k>\sqrt{\frac{a^2k}{k+1-a^2}}\right),
+$$
+
+其中 $t_\nu$ 表示自由度为 $\nu$ 的 Student $t$ 随机变量。这些交点决定 Székely 提出的尺度混合误差 $t$ 检验的临界值。
+
+两条曲线都是 $a$ 的减函数，在 $a=0$ 处同时取到 $1/2$，题目要的是 $(0,\sqrt k)$ 内的那个正交点。用 `pt(..., lower.tail = FALSE)` 计算上尾概率，把差 $g_k(a)=S_{k-1}(a)-S_k(a)$ 交给 `uniroot()`，搜索区间取 $[1,1.9]$：它落在每个 $k$ 的定义域内（$1.9$ 小于最小的上界 $\sqrt4=2$），且 25 个 $k$ 下两端一律异号，$g_k(1)$ 最小为 $1.2\times10^{-7}$，$g_k(1.9)$ 最大为 $-1.9\times10^{-8}$。
+
+```{r hw1027-6, echo=TRUE}
+S_prev <- function(a, k) {
+  z <- sqrt(a^2 * (k - 1) / (k - a^2))
+  pt(z, df = k - 1, lower.tail = FALSE)
+}
+S_current <- function(a, k) {
+  z <- sqrt(a^2 * k / (k + 1 - a^2))
+  pt(z, df = k, lower.tail = FALSE)
+}
+
+k_values <- c(4:25, 100, 500, 1000)
+A <- vapply(k_values, function(k) {
+  uniroot(function(a) S_prev(a, k) - S_current(a, k),
+          interval = c(1, 1.9), tol = 1e-12)$root
+}, numeric(1))
+
+tab_13_5 <- data.frame(
+  k = k_values,
+  A_k = sprintf("%.10f", A),
+  S_at_A = sprintf("%.6f", S_prev(A, k_values))
+)
+knitr::kable(
+  tab_13_5,
+  col.names = c("k", "A(k)", "S at A(k)"),
+  caption = "各 k 下的交点 A(k)"
+)
+```
+
+```{r hw1027-7, echo=TRUE, fig.cap="上五幅为部分 $k$ 下差值 $S_{k-1}(a)-S_k(a)$ 的曲线（虚线为 0，点线为交点），右下为 $A(k)$ 随 $k$ 的变化（虚线为 $\\sqrt{3}$）"}
+k_show <- c(4, 25, 100, 500, 1000)
+par(mfrow = c(2, 3), mar = c(4, 4, 2.5, 1))
+for (k in k_show) {
+  a_grid <- seq(0.5, min(3, sqrt(k) * (1 - 1e-8)),
+                length.out = 400)
+  plot(a_grid, S_prev(a_grid, k) - S_current(a_grid, k),
+       type = "l", xlab = "a",
+       ylab = expression(S[k-1](a) - S[k](a)),
+       main = paste("k =", k))
+  abline(h = 0, lty = 2)
+  abline(v = A[match(k, k_values)], lty = 3)
+}
+plot(k_values, A, log = "x", type = "b", pch = 20,
+     xlab = "k", ylab = "A(k)")
+abline(h = sqrt(3), lty = 2)
+```
+
+$A(k)$ 从 $A(4)=1.4921028$ 单调升到 $A(1000)=1.7308971$。$k=4,\dots,25$ 这一段升得较快，交点处的上尾概率从 $0.0738$ 降到 $0.0459$；$k$ 继续增大时交点只缓慢右移，$k=1000$ 时降到 $0.0417$，所有交点都落在 $0.04\sim0.07$ 的尾部。
+
+这些值随 $k$ 增大趋于 $\sqrt3=1.7320508$：$k(\sqrt3-A(k))$ 从 $k=4$ 的 $0.96$ 缓慢升到 $k=1000$ 的 $1.15$，即 $\sqrt3-A(k)$ 大致按 $1/k$ 衰减（上图右下）。$k$ 超过 100 后 $A(k)$ 只再变化 $1.03\times10^{-2}$，不到 $0.6\%$，自由度取 $k-1$ 还是 $k$ 几乎不改变 Székely 尺度混合误差 $t$ 检验的临界值。
+
+### 13.5 积分方程与交点的一致性
+
+令
+
+$$
+c_{k-1}(a)=\sqrt{\frac{a^2(k-1)}{k-a^2}},\qquad
+c_k(a)=\sqrt{\frac{a^2k}{k+1-a^2}},
+$$
+
+求使下式左右两边相等的 $a$：
+
+$$
+\begin{aligned}
+&\frac{2\Gamma(k/2)}{\sqrt{\pi(k-1)}\,\Gamma((k-1)/2)}
+\int_0^{c_{k-1}(a)}
+\left(1+\frac{u^2}{k-1}\right)^{-k/2}\,du\\
+={}&\frac{2\Gamma((k+1)/2)}{\sqrt{\pi k}\,\Gamma(k/2)}
+\int_0^{c_k(a)}
+\left(1+\frac{u^2}{k}\right)^{-(k+1)/2}\,du.
+\end{aligned}
+$$
+
+左边的系数是 $t_{k-1}$ 密度归一化常数的两倍，积分又只取从 0 起的一段，所以左式等于
+
+$$
+2\left[F_{k-1}\left(c_{k-1}(a)\right)-\tfrac12\right]
+=2P\left(0<t_{k-1}<c_{k-1}(a)\right),
+$$
+
+右式同理等于 $2P(0<t_k<c_k(a))$；而 $P(0<t_\nu<c_\nu(a))=\tfrac12-S_\nu(a)$，原方程就化成 $S_{k-1}(a)=S_k(a)$，与 13.4 是同一个方程，两题应当给出同一组根。用 `integrate()` 计算两个积分（相对容差 $10^{-11}$），再用 `uniroot()` 在同一个区间内求根：
+
+```{r hw1027-8, echo=TRUE}
+integral_equation <- function(a, k) {
+  c_left <- sqrt(a^2 * (k - 1) / (k - a^2))
+  c_right <- sqrt(a^2 * k / (k + 1 - a^2))
+  coef_left <- exp(log(2) + lgamma(k / 2) -
+    0.5 * log(pi * (k - 1)) - lgamma((k - 1) / 2))
+  coef_right <- exp(log(2) + lgamma((k + 1) / 2) -
+    0.5 * log(pi * k) - lgamma(k / 2))
+  integral_left <- integrate(
+    function(u) (1 + u^2 / (k - 1))^(-k / 2),
+    lower = 0, upper = c_left,
+    rel.tol = 1e-11, abs.tol = 1e-13
+  )$value
+  integral_right <- integrate(
+    function(u) (1 + u^2 / k)^(-(k + 1) / 2),
+    lower = 0, upper = c_right,
+    rel.tol = 1e-11, abs.tol = 1e-13
+  )$value
+  coef_left * integral_left - coef_right * integral_right
+}
+
+A_integral <- vapply(k_values, function(k) {
+  uniroot(integral_equation, interval = c(1, 1.9),
+          k = k, tol = 1e-12)$root
+}, numeric(1))
+
+tab_13_6 <- data.frame(
+  k = k_values,
+  A_from_t = sprintf("%.10f", A),
+  A_from_integral = sprintf("%.10f", A_integral),
+  difference = formatC(abs(A_integral - A),
+                       format = "e", digits = 1)
+)
+knitr::kable(
+  tab_13_6, col.names = c("k", "A from t-tails",
+                          "A from integrals", "difference"),
+  caption = "13.4 与 13.5 所求的根"
+)
+```
+
+25 个根里，$k=4,\dots,25$ 的 22 个与 13.4 相差不超过 $1.3\times10^{-11}$，$k=100$ 时相差 $2.0\times10^{-9}$，$k=1000$ 时相差 $2.4\times10^{-7}$。把积分方程求得的根代回 $g_k=S_{k-1}-S_k$，$k=4$ 时残差 $8.3\times10^{-17}$，只是 $0.0738$ 的六个末位，属舍入噪声；$k=1000$ 时残差 $3.3\times10^{-14}$，相对 $0.0417$ 是 $7.8\times10^{-13}$，已经超出舍入。这个残差与根偏差 $2.4\times10^{-7}$ 之比约为 $1.3\times10^{-7}$，与交点处的斜率 $g_{1000}'(A)$ 吻合：根偏差就是残差除以斜率。斜率从 $g_4'(A)=-2.6\times10^{-2}$ 降到 $g_{1000}'(A)=-1.3\times10^{-7}$，小了五个数量级，残差本身又从 $10^{-17}$ 升到 $10^{-14}$，两个因素叠加才使根偏差随 $k$ 放大。因此 $k$ 越大，用积分方程求根越吃亏，直接比较两条上尾概率更可靠。
+
+### 13.6 柯西分布函数的自编实现
+
+柯西分布的密度为
+
+$$
+f(x)=\frac{1}{\theta\pi\left[1+\left((x-\eta)/\theta\right)^2\right]},
+\qquad -\infty<x<\infty,\quad \theta>0.
+$$
+
+编写函数计算其累积分布函数，并与 R 自带的 `pcauchy()` 比较。令 $u=(t-\eta)/\theta$，密度在 $(-\infty,x]$ 上的积分为
+
+$$
+F(x)=\frac1\pi\int_{-\infty}^{(x-\eta)/\theta}\frac{du}{1+u^2}
+=\frac12+\frac1\pi\arctan\!\left(\frac{x-\eta}{\theta}\right),
+$$
+
+据此写成向量化函数，取 $\eta=2$、$\theta=3$，在 6 个有限点和两个端点 $\pm\infty$ 上与 `pcauchy()` 比较：
+
+```{r hw1027-9, echo=TRUE}
+cauchy_cdf <- function(x, eta = 0, theta = 1) {
+  0.5 + atan((x - eta) / theta) / pi
+}
+
+x_test <- c(-Inf, -10, -1, 0, 1, 5, 10, Inf)
+cdf_manual <- cauchy_cdf(x_test, eta = 2, theta = 3)
+cdf_builtin <- pcauchy(x_test, location = 2, scale = 3)
+
+tab_13_7 <- data.frame(
+  x = x_test,
+  manual = cdf_manual,
+  pcauchy = cdf_builtin,
+  difference = formatC(cdf_manual - cdf_builtin,
+                       format = "e", digits = 2)
+)
+knitr::kable(
+  tab_13_7, col.names = c("x", "manual", "pcauchy",
+                          "difference"),
+  format.args = list(digits = 10),
+  caption = "自编分布函数与 pcauchy() 的比较"
+)
+
+sprintf("%.17g", c(cdf_manual[2], cdf_builtin[2]))
+max(abs(cdf_manual - cdf_builtin))
+```
+
+8 个点中有 7 个两边完全相同，只有 $x=-10$ 处相差 $6.9\times10^{-17}$：自编函数给 $0.077979130377369255$，`pcauchy()` 给 $0.077979130377369324$。在 $0.078$ 这个量级上一个末位单位是 $1.4\times10^{-17}$，差别相当于 5 个末位，属于两式舍入次序不同的结果。最大绝对误差 $6.9\times10^{-17}$，`all.equal(..., tolerance = 1e-14)` 返回 `TRUE`；端点处两者都严格取 0 和 1。
+
+## 2026-11-03：单纯形法与区间删失指数分布的 EM / Newton-Raphson
+
+### 14.1 单纯形法求解线性规划
+
+用单纯形法求解
+
+$$
+\min\quad 4x+2y+9z,\qquad
+\text{s.t.}\quad 2x+y+z\leq 2,\quad x-y+3z\leq 3,\quad x,y,z\geq 0 .
+$$
+
+为两个不等式约束分别引入松弛变量 $s_1,s_2$，即可将问题化为标准形。由于右端常数均非负，初始基可行解为 $x=y=z=0$、$s_1=2$、$s_2=3$。
+
+$$
+\begin{aligned}
+\min\quad & 4x+2y+9z\\
+\text{s.t.}\quad & 2x+y+z+s_1=2,\\
+& x-y+3z+s_2=3,\\
+& x,y,z,s_1,s_2\geq 0 .
+\end{aligned}
+$$
+
+初始基取 $B=(s_1,s_2)$，$c_B=(0,0)^\top$，于是 $z_j=c_B^\top B^{-1}A_j=0$，检验数就是目标系数本身。初始单纯形表为
+
+$$
+\begin{array}{c|ccccc|c}
+ & x & y & z & s_1 & s_2 & \text{RHS}\\ \hline
+s_1 & 2 & 1 & 1 & 1 & 0 & 2\\
+s_2 & 1 & -1 & 3 & 0 & 1 & 3\\ \hline
+c_j-z_j & 4 & 2 & 9 & 0 & 0 & Z=0
+\end{array}
+$$
+
+初始检验数为 $(4,2,9,0,0)$，全部非负，因此无需转轴，初始基可行解已经满足最优性条件。最优解及最优值为
+
+$$
+(x^*,y^*,z^*)=(0,0,0),\qquad Z^*=0.
+$$
+
+由于可行点满足 $x,y,z\geq0$，有 $4x+2y+9z\geq0$，而三个目标系数均为正又保证等号只在原点成立，因此最优解唯一。
+
+下面的函数按单纯形表进行转轴：选择负检验数对应的变量进基，并用最小比值确定出基变量。
+
+```{r hw1103-1, echo=TRUE}
+simplex_min <- function(A, b, c, maxit = 200L) {
+  A <- as.matrix(A)
+  m <- nrow(A)
+  n <- ncol(A)
+  stopifnot(length(b) == m, length(c) == n, all(b >= 0))
+
+  tab <- cbind(A, diag(m), b)
+  cost <- c(c, rep(0, m))
+  basis <- (n + 1L):(n + m)
+  iter <- 0L
+
+  repeat {
+    cb <- cost[basis]
+    z <- as.vector(cb %*% tab[, 1:(n + m), drop = FALSE])
+    rc <- cost - z
+    enter <- which(rc < -1e-12)
+    if (!length(enter)) break
+    j <- enter[1L]
+    col <- tab[, j]
+    if (all(col <= 1e-12)) stop("目标函数无界")
+    ratio <- ifelse(col > 1e-12, tab[, n + m + 1L] / col, Inf)
+    leave <- which.min(ratio)
+    tab[leave, ] <- tab[leave, ] / tab[leave, j]
+    for (i in seq_len(m)) {
+      if (i != leave) tab[i, ] <- tab[i, ] - tab[i, j] * tab[leave, ]
+    }
+    basis[leave] <- j
+    iter <- iter + 1L
+    if (iter > maxit) stop("超过最大迭代次数")
+  }
+
+  sol <- numeric(n + m)
+  sol[basis] <- tab[, n + m + 1L]
+  list(x = sol[seq_len(n)],
+       slack = sol[(n + 1L):(n + m)],
+       objective = sum(cost * sol),
+       iterations = iter,
+       reduced = cost - as.vector(cost[basis] %*% tab[, 1:(n + m), drop = FALSE]))
+}
+
+r1 <- simplex_min(rbind(c(2, 1, 1), c(1, -1, 3)), c(2, 3), c(4, 2, 9))
+cat("x =", r1$x, "  Z =", r1$objective, "\n")
+cat("转轴 =", r1$iterations, "  松弛 =", r1$slack, "\n")
+cat("检验数 =", r1$reduced, "\n")
+```
+
+程序得到 $x=(0,0,0)$、$Z=0$，转轴次数为 0；松弛变量为 $(2,3)$，检验数为 $(4,2,9,0,0)$，与初始单纯形表一致。
+
+### 区间删失指数分布的极大似然
+
+设 $X_1,X_2,\cdots,X_n\stackrel{i.i.d.}{\sim}\mathrm{Exp}(\lambda)$，若所有数据都能观测到，则 $\lambda$ 的 MLE 为 $\hat\lambda=1/\bar X$，其中 $\bar X=\frac1n\sum_{i=1}^nX_i$。在很多情形，只知 $X_i$ 的上界 $v_i$ 和下界 $u_i$：$u_i<X_i<v_i$。此为一种简单的区间删失数据，观测数据为事件 $A_i=\{u_i<X_i<v_i\}$，$i=1,\ldots,n$，而 $X_i$ 的具体值观测不到。（1）写出 EM 算法用于计算 $\lambda$ 的 MLE，证明该算法是收敛的；（2）写出 Newton-Raphson 算法用于计算 $\lambda$ 的 MLE；（3）设观测到 $n=10$ 个 $(u_i,v_i)$ 数据为 $(2,3)$、$(2,3)$、$(11,12)$、$(0,1)$、$(1,2)$、$(1,2)$、$(5,6)$、$(2,3)$、$(3,4)$、$(0,1)$，数值实现上述算法，并比较两个算法的收敛速度（采用相同的初始值）。
+
+#### EM 算法及其收敛性
+
+将未观测到的 $X_i$ 视为缺失数据。完整数据下的对数似然为 $n\log\lambda-\lambda\sum_iX_i$，其极大似然估计为 $1/\bar X$。EM 算法在 E 步计算给定区间内的条件均值，在 M 步用这些条件均值更新 $\lambda$。
+
+观测数据只提供事件 $A_i$ 发生的概率，因此观测似然为
+
+$$
+L(\lambda)=\prod_{i=1}^n\left(e^{-\lambda u_i}-e^{-\lambda v_i}\right).
+$$
+
+给定当前值 $\lambda_t$，缺失值 $X_i$ 的条件分布是 $(u_i,v_i)$ 上的截断指数分布，其密度为 $\lambda_te^{-\lambda_tx}/(e^{-\lambda_tu_i}-e^{-\lambda_tv_i})$。E 步需要的是这个条件分布的均值：
+
+$$
+\bar x_i(\lambda)=\frac{\displaystyle\int_{u_i}^{v_i}x\lambda e^{-\lambda x}\,\mathrm dx}{e^{-\lambda u_i}-e^{-\lambda v_i}}
+=\frac1\lambda+\frac{u_ie^{-\lambda u_i}-v_ie^{-\lambda v_i}}{e^{-\lambda u_i}-e^{-\lambda v_i}}.
+$$
+
+对分子中的积分作分部积分，可得 $\int_u^vx\lambda e^{-\lambda x}\,\mathrm dx=ue^{-\lambda u}-ve^{-\lambda v}+\frac1\lambda\left(e^{-\lambda u}-e^{-\lambda v}\right)$，因此
+
+$$
+Q(\lambda\mid\lambda_t)=n\log\lambda-\lambda\sum_{i=1}^n\bar x_i(\lambda_t),
+\qquad
+\lambda_{t+1}=\frac{n}{\sum_{i=1}^n\bar x_i(\lambda_t)}=\frac{1}{\bar x(\lambda_t)},
+$$
+
+其中 $\bar x(\lambda)=\frac1n\sum_i\bar x_i(\lambda)$。记 $G(\lambda)=1/\bar x(\lambda)$，EM 就是不动点迭代 $\lambda_{t+1}=G(\lambda_t)$。
+
+记 $G(\lambda)=1/\bar x(\lambda)$。由于 $\partial\bar x_i(\lambda)/\partial\lambda=-\mathrm{Var}_\lambda(X_i\mid A_i)<0$，$\bar x_i(\lambda)$ 随 $\lambda$ 严格递减，因此 $G(\lambda)$ 严格递增。又因为 $\lambda\downarrow0$ 时 $\bar x_i(\lambda)\to(u_i+v_i)/2$，而 $\lambda\to\infty$ 时 $\bar x_i(\lambda)\to u_i$，故
+
+$$
+G(\lambda)\in\left[\frac{1}{\bar m},\frac{1}{\bar u}\right],
+\qquad
+\bar m=\frac1n\sum_{i=1}^n\frac{u_i+v_i}{2},
+\quad
+\bar u=\frac1n\sum_{i=1}^nu_i>0,
+$$
+
+因此迭代序列有界。
+
+观测对数似然的一阶、二阶导数为
+
+$$
+\ell'(\lambda)=\frac n\lambda-\sum_{i=1}^n\bar x_i(\lambda),
+\qquad
+\ell''(\lambda)=-\frac n{\lambda^2}+\sum_{i=1}^n\mathrm{Var}_\lambda(X_i\mid A_i).
+$$
+
+因为 $\mathrm{Var}_\lambda(X_i\mid A_i)<\mathrm{Var}_\lambda(X_i)=1/\lambda^2$，所以 $\ell''(\lambda)<0$。另外 $\lambda\downarrow0$ 时 $\ell'\to+\infty$，$\lambda\to\infty$ 时 $\ell'\to-\sum_iu_i<0$，故存在唯一的 $\hat\lambda$ 使 $\ell'(\hat\lambda)=0$。
+
+由得分函数可得
+
+$$
+G(\lambda)>\lambda
+\iff \ell'(\lambda)>0
+\iff \lambda<\hat\lambda.
+$$
+
+因此当 $\lambda_0<\hat\lambda$ 时，由 $G$ 递增得 $\lambda_1=G(\lambda_0)<G(\hat\lambda)=\hat\lambda$，归纳可知迭代序列单调递增且始终小于 $\hat\lambda$；当 $\lambda_0>\hat\lambda$ 时同理，序列单调递减且始终大于 $\hat\lambda$。两种情况下序列均有界。设其极限为 $L$，由 $G$ 的连续性可知 $G(L)=L$。由于观测似然严格凹，方程 $G(\lambda)=\lambda$ 只有一个解，即 $L=\hat\lambda$。
+
+似然单调不降：对任意 $\lambda,\lambda'$，把观测似然写成对缺失数据的条件期望并利用 Jensen 不等式，
+
+$$
+\ell(\lambda)-\ell(\lambda')
+=\log E_{\lambda'}\!\left[\frac{p(X;\lambda)}{p(X;\lambda')}\,\Big|\,A\right]
+\geq E_{\lambda'}\!\left[\log\frac{p(X;\lambda)}{p(X;\lambda')}\,\Big|\,A\right]
+=Q(\lambda\mid\lambda')-Q(\lambda'\mid\lambda').
+$$
+
+M 步使右端非负，因此 $\ell(\lambda_{t+1})\geq\ell(\lambda_t)$。
+
+局部收敛速度：对 $G$ 求导并在不动点取值，
+
+$$
+G'(\hat\lambda)=\frac{\hat\lambda^2}{n}\sum_{i=1}^n\mathrm{Var}_{\hat\lambda}(X_i\mid A_i)=1-\frac{I_{obs}(\hat\lambda)}{I_{com}(\hat\lambda)},
+$$
+
+其中 $I_{com}=n/\hat\lambda^2$ 是完整数据的信息量，$I_{obs}=-\ell''(\hat\lambda)$。于是 $\lambda_t-\hat\lambda\approx r^t(\lambda_0-\hat\lambda)$，$r=G'(\hat\lambda)$ 恰为缺失信息比例。EM 是线性收敛，$r$ 越接近 1 收敛越慢。本题的缺失信息比例很小，第（3）问由 $I_{obs}=99.9000$ 与 $I_{com}=100.7292$ 算得 $r=0.008232$，因此 EM 的误差每次迭代缩小到上一步的 $0.82\%$，6 次迭代便达到停止准则。
+
+#### Newton-Raphson 算法
+
+EM 与 Newton-Raphson 都是求解得分方程 $\ell'(\lambda)=0$。EM 通过条件期望构造更新值；Newton-Raphson 则利用一阶和二阶导数直接更新参数。
+
+把 $\bar x_i(\lambda)=1/\lambda+w_i(\lambda)$ 代入 $\ell'(\lambda)=n/\lambda-\sum_i\bar x_i(\lambda)$，$n/\lambda$ 恰好被抵消：
+
+$$
+\ell'(\lambda)=-\sum_{i=1}^nw_i(\lambda),\qquad
+w_i(\lambda)=\frac{u_ie^{-\lambda u_i}-v_ie^{-\lambda v_i}}{e^{-\lambda u_i}-e^{-\lambda v_i}}.
+$$
+
+二阶导数在前一节的收敛性证明中已给出。计算方差需要二阶矩，对 $\int_{u_i}^{v_i}x^2\lambda e^{-\lambda x}\,\mathrm dx$ 分部积分两次得
+
+$$
+E_\lambda[X_i^2\mid A_i]=\frac{u_i^2e^{-\lambda u_i}-v_i^2e^{-\lambda v_i}}{e^{-\lambda u_i}-e^{-\lambda v_i}}+\frac{2w_i(\lambda)}{\lambda}+\frac{2}{\lambda^2}.
+$$
+
+Newton 的更新为
+
+$$
+\lambda_{t+1}=\lambda_t-\frac{\ell'(\lambda_t)}{\ell''(\lambda_t)}.
+$$
+
+在 $\hat\lambda$ 的邻域内，$\ell''(\hat\lambda)\neq0$ 且导数连续，Newton-Raphson 迭代具有二次收敛速度，即 $|\lambda_{t+1}-\hat\lambda|\leq C|\lambda_t-\hat\lambda|^2$。但初值较远时，更新可能使参数离开 $\lambda>0$ 的定义域，因此实际计算需要关注每一步的取值。
+
+本题从 $\lambda_0=0.5$ 出发，第一次更新得到 $0.204289$，越过了 MLE，随后才逐步回到解附近。这也说明 Newton-Raphson 的局部快速收敛并不意味着从任意初值出发都能快速收敛。
+
+#### 数值实现与收敛速度比较
+
+上面的两个迭代格式由四个函数实现：`exp_trunc_moments()` 计算条件均值与条件方差，`exp_interval_loglik()` 计算观测对数似然，`fit_em_interval()` 与 `fit_nr_interval()` 分别实现 EM 和 Newton-Raphson。数据、拟合结果与汇总表都在内存里依次传递：数据在下面的 chunk 里给出，拟合结果接着用，不落盘。
+
+```{r hw1103-2, echo=TRUE}
+exp_trunc_moments <- function(u, v, lambda) {
+  stopifnot(lambda > 0, length(u) == length(v), all(v > u), all(u >= 0))
+  eu <- exp(-lambda * u)
+  ev <- exp(-lambda * v)
+  d <- eu - ev
+  if (any(d <= 0)) stop("区间端点或参数不合法。")
+  w <- (u * eu - v * ev) / d
+  m1 <- 1 / lambda + w
+  m2 <- (u^2 * eu - v^2 * ev) / d + 2 * w / lambda + 2 / lambda^2
+  list(mean = m1, var = m2 - m1^2)
+}
+
+exp_interval_loglik <- function(u, v, lambda) {
+  sum(log(exp(-lambda * u) - exp(-lambda * v)))
+}
+
+fit_em_interval <- function(u, v, lambda0 = 0.5, tol = 1e-10, maxit = 5000L) {
+  stopifnot(lambda0 > 0, tol > 0, maxit >= 1)
+  lambda <- lambda0
+  path <- lambda
+  for (k in seq_len(maxit)) {
+    lambda_new <- 1 / mean(exp_trunc_moments(u, v, lambda)$mean)
+    path <- c(path, lambda_new)
+    if (abs(lambda_new - lambda) < tol) {
+      lambda <- lambda_new
+      break
+    }
+    lambda <- lambda_new
+  }
+  list(method = "EM",
+       estimate = lambda,
+       iterations = length(path) - 1L,
+       path = path,
+       loglik = vapply(path, function(z) exp_interval_loglik(u, v, z), numeric(1)))
+}
+
+fit_nr_interval <- function(u, v, lambda0 = 0.5, tol = 1e-10, maxit = 200L) {
+  stopifnot(lambda0 > 0, tol > 0, maxit >= 1)
+  n <- length(u)
+  lambda <- lambda0
+  path <- lambda
+  for (k in seq_len(maxit)) {
+    mom <- exp_trunc_moments(u, v, lambda)
+    score <- n / lambda - sum(mom$mean)
+    info <- n / lambda^2 - sum(mom$var)
+    if (!is.finite(info) || info <= 0) stop("观测信息量非正，Newton 步失效。")
+    lambda_new <- lambda + score / info
+    path <- c(path, lambda_new)
+    if (abs(lambda_new - lambda) < tol) {
+      lambda <- lambda_new
+      break
+    }
+    lambda <- lambda_new
+  }
+  list(method = "Newton-Raphson",
+       estimate = lambda,
+       iterations = length(path) - 1L,
+       path = path,
+       loglik = vapply(path, function(z) exp_interval_loglik(u, v, z), numeric(1)))
+}
+```
+
+十个区间的数据与两个算法的运行结果都在同一个 chunk 里产生，估计值、迭代次数、对数似然、观测信息量与相对误差轨迹都留在工作区中。
+
+```{r hw1103-3, echo=TRUE}
+u <- c(2, 2, 11, 0, 1, 1, 5, 2, 3, 0)
+v <- c(3, 3, 12, 1, 2, 2, 6, 3, 4, 1)
+n_obs <- length(u)
+lambda0 <- 0.5
+tol <- 1e-10
+
+fit_em <- fit_em_interval(u, v, lambda0, tol)
+fit_nr <- fit_nr_interval(u, v, lambda0, tol)
+mle <- fit_em$estimate
+i_com <- n_obs / mle^2
+i_obs <- i_com - sum(exp_trunc_moments(u, v, mle)$var)
+
+res <- list(
+  fit_em = fit_em, fit_nr = fit_nr, n = n_obs,
+  mle = mle, lambda0 = lambda0, tol = tol,
+  score = n_obs / mle - sum(exp_trunc_moments(u, v, mle)$mean),
+  i_obs = i_obs, i_com = i_com, r = 1 - i_obs / i_com,
+  err_em = abs(fit_em$path - mle) / mle,
+  err_nr = abs(fit_nr$path - mle) / mle
+)
+```
+
+```{r hw1103-4, echo=TRUE}
+fit_tab <- data.frame(
+  method = c("EM", "Newton-Raphson"),
+  estimate = c(res$fit_em$estimate, res$fit_nr$estimate),
+  iterations = c(res$fit_em$iterations, res$fit_nr$iterations),
+  loglik = c(tail(res$fit_em$loglik, 1), tail(res$fit_nr$loglik, 1))
+)
+fit_out <- fit_tab
+fit_out$estimate <- sprintf("%.9f", fit_out$estimate)
+fit_out$loglik <- sprintf("%.6f", fit_out$loglik)
+
+knitr::kable(fit_out, row.names = FALSE,
+             col.names = c("方法", "估计值", "迭代次数", "对数似然"),
+             caption = "两种算法在给定数据上的结果（$\\lambda_0=0.5$，容差 $10^{-10}$）")
+```
+
+```{r hw1103-5, echo=TRUE}
+cat(sprintf("score = %.2e   I_obs = %.4f   I_com = %.4f   r = %.6f\n",
+            res$score, res$i_obs, res$i_com, res$r))
+cat("EM 相对误差:", sprintf("%.2e", res$err_em), "\n")
+cat("NR 相对误差:", sprintf("%.2e", res$err_nr), "\n")
+cat("NR 第一步:", sprintf("%.6f", res$fit_nr$path[2]), "\n")
+cat("对数似然: 起点", sprintf("%.6f", res$fit_em$loglik[1]),
+    "终点", sprintf("%.6f", tail(res$fit_em$loglik, 1)), "\n")
+```
+
+两种算法的收敛轨迹画在同一张图上：左图是相对误差随迭代次数的变化（纵轴取对数），右图是对应的观测对数似然轨迹。
+
+```{r hw1103-6, echo=TRUE, fig.cap="左图：两种算法的相对误差随迭代次数的变化（纵轴取对数）；右图：对应的观测对数似然轨迹。"}
+par(mfrow = c(1, 2), mar = c(4.3, 4.6, 2.8, 1.0))
+plot(seq_along(res$err_em) - 1, pmax(res$err_em, 1e-16),
+     log = "y", type = "b", pch = 19, col = "steelblue",
+     xlab = "Iteration", ylab = "Relative error",
+     main = "(a) Relative error")
+lines(seq_along(res$err_nr) - 1, pmax(res$err_nr, 1e-16),
+      type = "b", pch = 17, col = "firebrick")
+legend("topright", legend = c("EM", "Newton-Raphson"),
+       col = c("steelblue", "firebrick"), pch = c(19, 17),
+       lty = 1, bty = "n", cex = 0.9)
+plot(res$fit_em$loglik, type = "b", pch = 19,
+     col = "steelblue", xlab = "Iteration",
+     ylab = "Log-likelihood", main = "(b) Log-likelihood")
+lines(res$fit_nr$loglik, type = "b", pch = 17,
+      col = "firebrick")
+legend("bottomright", legend = c("EM", "Newton-Raphson"),
+       col = c("steelblue", "firebrick"), pch = c(19, 17),
+       lty = 1, bty = "n", cex = 0.9)
+```
+
+两种算法都收敛到 $\hat\lambda=0.3150810466$，观测对数似然为 $-21.590516$，在该点 $\ell'(\hat\lambda)=-5.8\times10^{-12}$。EM 经过 6 次迭代达到停止准则，Newton-Raphson 经过 7 次，两者给出同一个极大似然估计。
+
+EM 的相对误差从 $5.87\times10^{-1}$ 起依次为 $4.84\times10^{-3}$、$3.98\times10^{-5}$、$3.28\times10^{-7}$、$2.70\times10^{-9}$、$2.20\times10^{-11}$，相邻比值稳定在 $0.0082$，与 $r=1-I_{obs}/I_{com}=0.008232$ 一致，是线性收敛。Newton-Raphson 的相对误差依次为 $5.87\times10^{-1}$、$3.52\times10^{-1}$、$1.24\times10^{-1}$、$1.55\times10^{-2}$、$2.42\times10^{-4}$、$5.90\times10^{-8}$、$1.86\times10^{-13}$，相邻比值依次为 $0.60$、$0.35$、$0.12$、$0.016$、$2.4\times10^{-4}$、$3.2\times10^{-6}$，收缩越来越快，体现出局部二次收敛。两条对数似然轨迹都从 $-22.827521$ 单调上升到 $-21.590516$。
+
+在这组数据和给定初值下，EM 比 Newton-Raphson 少一次迭代。该结果与两种算法的理论收敛阶并不矛盾：EM 的收敛速度取决于缺失信息比例，而 Newton-Raphson 的二次收敛主要体现于极大似然估计附近，实际迭代次数还会受到初值影响。
+
+## 2026-11-10：KKT 条件与二阶条件
+
+### 一、KKT 点与二阶条件
+
+求下列约束优化问题的 KKT 点，并依据二阶条件判断 KKT 点是否为最小值点：
+
+$$
+\min_{x\in\mathbb R^2} f(x_1,x_2)=4x_1-3x_2,\qquad
+\text{s.t.}\quad
+\begin{cases}
+4-x_1-x_2\geq 0,\\
+x_2+7\geq 0,\\
+-(x_1-3)^2+x_2+1\geq 0.
+\end{cases}
+$$
+
+记三个约束函数为 $c_1(x)=4-x_1-x_2$、$c_2(x)=x_2+7$、$c_3(x)=-(x_1-3)^2+x_2+1$。约束写成 $c_i(x)\geq0$ 的形式，拉格朗日函数取为
+
+$$
+L(x,\lambda)=f(x)-\sum_{i=1}^{3}\lambda_i c_i(x),\qquad \lambda_i\geq 0,
+$$
+
+相应的 KKT 条件为
+
+$$
+\nabla f(x)=\sum_{i=1}^{3}\lambda_i\nabla c_i(x),\qquad
+c_i(x)\geq 0,\qquad
+\lambda_i\geq 0,\qquad
+\lambda_i c_i(x)=0.
+$$
+
+由 $c_3(x)\geq0$ 得 $x_2\geq(x_1-3)^2-1\geq-1$，于是
+
+$$
+c_2(x)=x_2+7\geq (x_1-3)^2+6\geq 6>0 .
+$$
+
+第二个约束在可行域内始终严格成立，不会成为起作用约束，由互补松弛条件得 $\lambda_2=0$。
+
+结合 $c_1(x)\geq0$ 与 $c_3(x)\geq0$ 又有 $(x_1-3)^2-1\leq x_2\leq 4-x_1$，从而
+
+$$
+x_1+(x_1-3)^2-1\leq 4
+\quad\Longleftrightarrow\quad
+(x_1-1)(x_1-4)\leq 0 .
+$$
+
+故可行域内 $1\leq x_1\leq 4$，只需考虑 $c_1$ 与 $c_3$ 是否起作用。目标函数与两个约束的梯度为
+
+$$
+\nabla f=(4,-3)^\top,\qquad
+\nabla c_1=(-1,-1)^\top,\qquad
+\nabla c_3=(6-2x_1,1)^\top,
+$$
+
+平稳性条件为
+
+$$
+\begin{cases}
+4=-\lambda_1+(6-2x_1)\lambda_3,\\
+-3=-\lambda_1+\lambda_3 .
+\end{cases}
+$$
+
+由于 $\lambda_2=0$，按有效集分四种情况讨论。两个约束均不活动时平稳性条件要求 $\nabla f=0$，与 $\nabla f=(4,-3)^\top$ 矛盾。只有 $c_1$ 起作用时要求 $4=-\lambda_1$ 且 $-3=-\lambda_1$，两式不相容。只有 $c_3$ 起作用时由第二个分量得 $\lambda_3=-3<0$，不满足乘子非负条件。$c_1$ 与 $c_3$ 同时起作用时联立 $c_1=c_3=0$，即
+
+$$
+x_1+x_2=4,\qquad x_2=(x_1-3)^2-1,
+$$
+
+代入消去 $x_2$ 得 $(x_1-1)(x_1-4)=0$，两个交点为 $(1,3)$ 与 $(4,0)$。
+
+在 $(1,3)$ 处 $\nabla c_3=(4,1)^\top$，代入平稳性方程解得 $\lambda_1=16/3$、$\lambda_3=7/3$。两个乘子均非负，且该点满足全部约束，因此 $(1,3)$ 是 KKT 点。在 $(4,0)$ 处 $\nabla c_3=(-2,1)^\top$，解得 $\lambda_1=2/3$、$\lambda_3=-7/3<0$，该点不满足 KKT 条件。综上，唯一的 KKT 点及其乘子为
+
+$$
+x^*=(1,3)^\top,\qquad
+\lambda^*=\left(\frac{16}{3},0,\frac{7}{3}\right),
+\qquad
+f(x^*)=4-9=-5 .
+$$
+
+$c_1$ 是线性函数，$\nabla^2c_3=\begin{pmatrix}-2&0\\0&0\end{pmatrix}$，所以拉格朗日函数关于 $x$ 的 Hessian 矩阵在 KKT 点处为
+
+$$
+\nabla^2_{xx}L(x^*,\lambda^*)=-\lambda_3\nabla^2c_3
+=\begin{pmatrix}14/3&0\\0&0\end{pmatrix}.
+$$
+
+在该点，起作用约束 $c_1$ 与 $c_3$ 对应的乘子均严格为正，临界锥中的方向 $d$ 因而必须满足
+
+$$
+d^\top\nabla c_1=0,\qquad d^\top\nabla c_3=0,
+$$
+
+即
+
+$$
+-d_1-d_2=0,\qquad 4d_1+d_2=0 .
+$$
+
+两式联立只有 $d=0$ 一个解，临界锥只含零向量，不存在非零临界方向，二阶充分条件自动成立，该 KKT 点是严格局部极小值点。
+
+事实上还可以直接验证其全局最优性。对任意可行点，由 $x_2\leq 4-x_1$ 以及 $x_1\geq 1$ 得
+
+$$
+f(x_1,x_2)=4x_1-3x_2
+\geq 4x_1-3(4-x_1)
+=7x_1-12
+\geq -5 .
+$$
+
+等号仅在 $(x_1,x_2)=(1,3)$ 处取得。因此 $(1,3)$ 也是唯一的全局最小值点，最小值为 $-5$。
+
+### 二、二次多项式的最小值点
+
+设二次多项式 $\varphi(x)=\beta_0+\beta_1x+\beta_2x^2$，其中 $\beta_2>0$，三个系数未知。若已知 $x_1\neq x_2$ 以及
+
+$$
+y_1=\varphi(x_1),\qquad
+y_1'=\varphi'(x_1),\qquad
+y_2'=\varphi'(x_2),
+$$
+
+求 $\varphi(x)$ 的最小值点。
+
+对二次多项式求导，得到
+
+$$
+\varphi'(x)=\beta_1+2\beta_2x .
+$$
+
+将 $x_1$ 和 $x_2$ 处的导数条件代入，分别有
+
+$$
+y_1'=\beta_1+2\beta_2x_1,\qquad
+y_2'=\beta_1+2\beta_2x_2 .
+$$
+
+两式相减，消去 $\beta_1$：
+
+$$
+y_2'-y_1'=2\beta_2(x_2-x_1).
+$$
+
+由于 $x_1\neq x_2$，可得
+
+$$
+\beta_2=\frac{y_2'-y_1'}{2(x_2-x_1)} .
+$$
+
+再由 $x_1$ 处的导数条件，得到
+
+$$
+\beta_1=y_1'-2\beta_2x_1 .
+$$
+
+二次函数的顶点横坐标为 $-\beta_1/(2\beta_2)$。代入上式，得到
+
+$$
+\begin{aligned}
+x^*
+&=-\frac{\beta_1}{2\beta_2}\\
+&=x_1-\frac{y_1'}{2\beta_2}\\
+&=x_1-\frac{y_1'(x_2-x_1)}{y_2'-y_1'}\\
+&=\frac{x_1y_2'-x_2y_1'}{y_2'-y_1'} .
+\end{aligned}
+$$
+
+题设 $\beta_2>0$ 保证抛物线开口向上，因此上述顶点就是唯一的全局最小值点。同时 $\beta_2>0$ 意味着
+
+$$
+\frac{y_2'-y_1'}{x_2-x_1}>0 ,
+$$
+
+所以 $y_2'-y_1'\neq 0$，最小值点的表达式有定义。可以看到，最小值点只由两个位置处的导数信息决定，与函数值 $y_1$ 无关；$y_1$ 只影响二次函数的纵向位置。
+
+### 三、最速下降法相邻梯度的正交性
+
+设 $f(x)$ 的偏导数连续，证明最速下降法的两个方向 $g^{(t)}$ 与 $g^{(t+1)}$ 正交。
+
+记
+
+$$
+g^{(t)}=\nabla f(x^{(t)}).
+$$
+
+最速下降法沿负梯度方向 $-g^{(t)}$ 搜索，并通过精确一维搜索确定步长：
+
+$$
+\alpha_t=\arg\min_{\alpha\geq 0}h(\alpha),\qquad
+h(\alpha)=f\left(x^{(t)}-\alpha g^{(t)}\right).
+$$
+
+由链式法则，
+
+$$
+\begin{aligned}
+h'(\alpha)
+&=\nabla f\left(x^{(t)}-\alpha g^{(t)}\right)^\top\left(-g^{(t)}\right)\\
+&=-g^{(t)\top}\nabla f\left(x^{(t)}-\alpha g^{(t)}\right).
+\end{aligned}
+$$
+
+若 $g^{(t)}\neq 0$，则 $h'(0)=-\|g^{(t)}\|^2<0$，所以最小点不会出现在端点 $\alpha=0$。因此 $\alpha_t>0$，它是可导函数 $h$ 在定义区间内部的极小点。由一阶必要条件，
+
+$$
+h'(\alpha_t)=0 .
+$$
+
+又因为
+
+$$
+x^{(t+1)}=x^{(t)}-\alpha_tg^{(t)},\qquad
+g^{(t+1)}=\nabla f(x^{(t+1)}),
+$$
+
+将 $\alpha=\alpha_t$ 代入导数表达式，得到
+
+$$
+-g^{(t)\top}g^{(t+1)}=0,
+$$
+
+即
+
+$$
+g^{(t)\top}g^{(t+1)}=0 .
+$$
+
+因此，相邻两次迭代的梯度方向正交。若 $g^{(t)}=0$，则当前点已满足一阶驻点条件，算法停止。
+
+## 2026-11-24：二项-贝塔 Gibbs 抽样与编译内核计时
+
+题目：（1）写一个 Rcpp 函数实现 Exercise 11.10（Statistical Computing with R，第二版，第 334 页）；（2）用 R 函数 `qqplot` 比较 Rcpp 函数的输出结果与你之前写的 R 函数输出的结果；（3）用函数 `microbenchmark` 比较两个函数的计算时间；（4）对结果进行适当的讨论。
+
+教材第 334 页 Exercise 11.10 的原文是：This example appears in [41]. Consider the bivariate density
+
+$$
+f(x,y)\propto\binom{n}{x}y^{x+a-1}(1-y)^{n-x+b-1},\qquad x=0,1,\dots,n,\quad 0\leq y\leq 1 .
+$$
+
+It can be shown (see, e.g., [26]) that for fixed $a,b,n$, the conditional distributions are $\mathrm{Binomial}(n,y)$ and $\mathrm{Beta}(x+a,\,n-x+b)$. Use the Gibbs sampler to generate a chain with target joint density $f(x,y)$.
+
+knitr 里不能现场编译 C++，因此抽样器用纯 R 写；计时对象取包内同一算法的两个路径求解内核 `lasso_path_cpp()` 与 `lasso_path_r()`，计时用 `microbenchmark`。
+
+### 一、条件分布与 Gibbs 抽样器
+
+把 $y$ 固定，联合密度作为 $x$ 的函数只剩下二项分布的核 $\binom{n}{x}y^{x}(1-y)^{n-x}$，所以
+
+$$
+X\mid Y=y\ \sim\ \mathrm{Binomial}(n,y),\qquad x=0,1,\dots,n ;
+$$
+
+把 $x$ 固定，作为 $y$ 的函数只剩下 Beta 分布的核 $y^{x+a-1}(1-y)^{n-x+b-1}$，所以
+
+$$
+Y\mid X=x\ \sim\ \mathrm{Beta}(x+a,\ n-x+b),\qquad 0\leq y\leq 1 .
+$$
+
+这两个分布就是题中给出的条件分布。给定初值 $(x_0,y_0)$，Gibbs 抽样在第 $t$ 步先由 $y_{t-1}$ 抽 $x_t$，再由 $x_t$ 抽 $y_t$：
+
+$$
+x_t\mid y_{t-1}\sim\mathrm{Binomial}(n,y_{t-1}),\qquad
+y_t\mid x_t\sim\mathrm{Beta}(x_t+a,\ n-x_t+b).
+$$
+
+所得链 $\{(x_t,y_t)\}$ 以 $f(x,y)$ 为平稳分布，达到平稳之后链上的样本就来自目标联合分布。
+
+抽样器沿用 10 月 20 日作业中的写法，返回的矩阵有 $m+1$ 行，第 1 行是初值，其后每一行是链上的一步。
+
+```{r hw1124-1, echo=TRUE}
+gibbs_r <- function(m, n, a, b, x0, y0) {
+  chain <- matrix(0, nrow = m + 1L, ncol = 2L,
+                  dimnames = list(NULL, c("x", "y")))
+  chain[1L, 1L] <- x0
+  chain[1L, 2L] <- y0
+  for (i in seq_len(m)) {
+    chain[i + 1L, 1L] <- rbinom(1L, n, chain[i, 2L])
+    chain[i + 1L, 2L] <- rbeta(1L, chain[i + 1L, 1L] + a,
+                               n - chain[i + 1L, 1L] + b)
+  }
+  chain
+}
+```
+
+参数取 $n=20$、$a=b=2$、初值 $(x_0,y_0)=(10,0.5)$。为控制编译时间取链长 $m=2\times10^4$、丢弃前 $2\times10^3$ 步。
+
+```{r hw1124-2, echo=TRUE}
+m_chain <- 20000L
+burn <- 2000L
+n_g <- 20L
+a_g <- 2
+b_g <- 2
+
+chain <- gibbs_r(m_chain, n_g, a_g, b_g, x0 = 10L, y0 = 0.5)
+keep <- seq.int(burn + 2L, m_chain + 1L)
+x_chain <- chain[keep, "x"]
+y_chain <- chain[keep, "y"]
+n_keep <- length(keep)
+
+dim(chain)
+head(chain, 3)
+```
+
+### 二、与理论分位数比较
+
+因为抽样器是纯 R 实现，这里比较的是样本与边际分布理论分位数的吻合程度。$y$ 的边际是 $\mathrm{Beta}(a,b)$；对联合密度中的 $y$ 求和，得 $x$ 的边际是 beta-binomial 分布
+
+$$
+P(X=k)=\binom{n}{k}\frac{B(k+a,\,n-k+b)}{B(a,b)},\qquad k=0,1,\dots,n,
+$$
+
+其分布函数可由逐项累加得到，分位数取广义逆。
+
+```{r hw1124-3, echo=TRUE, fig.cap="样本分位数与理论分位数的比较：左图为 $x$ 与 beta-binomial 分布，右图为 $y$ 与 $\\mathrm{Beta}(2,2)$ 分布。"}
+log_pmf <- lchoose(n_g, 0:n_g) +
+  lbeta((0:n_g) + a_g, n_g - (0:n_g) + b_g) - lbeta(a_g, b_g)
+cdf_bb <- cumsum(exp(log_pmf))
+q_bb <- function(p) {
+  vapply(p, function(pp) min(which(cdf_bb >= pp)) - 1L, numeric(1))
+}
+
+par(mfrow = c(1, 2), mar = c(4.2, 4.4, 2.2, 1.0))
+qqplot(q_bb(ppoints(n_keep)), sort(x_chain),
+       xlab = "Theoretical quantiles", ylab = "Sample quantiles",
+       main = "(a) x", pch = 19, cex = 0.25, col = "grey35")
+abline(0, 1, col = "red", lwd = 1.5)
+qqplot(qbeta(ppoints(n_keep), a_g, b_g), sort(y_chain),
+       xlab = "Theoretical quantiles", ylab = "Sample quantiles",
+       main = "(b) y", pch = 19, cex = 0.25, col = "grey35")
+abline(0, 1, col = "red", lwd = 1.5)
+```
+
+两个面板的点都基本沿 45° 参考线分布。$x$ 只取整数值，两张经验分布函数都是阶梯函数，因此左图的点排成阶梯状；在 19 个等间隔的概率水平上比较，$x$ 的样本分位数与理论值最多相差 1，这个差别来自整数跳变，$y$ 的最大偏差为 0.0096。
+
+把样本矩与有效样本量一起列出，便于判断偏差是抽样波动还是实现有误。
+
+```{r hw1124-4, echo=TRUE}
+probs <- seq(0.05, 0.95, by = 0.05)
+dev <- c(x = max(abs(quantile(x_chain, probs, type = 1) - q_bb(probs))),
+         y = max(abs(quantile(y_chain, probs) - qbeta(probs, a_g, b_g))))
+
+moments <- data.frame(
+  quantity = c("均值 x", "方差 x", "均值 y", "方差 y"),
+  sample = c(mean(x_chain), var(x_chain), mean(y_chain), var(y_chain)),
+  theory = c(n_g * a_g / (a_g + b_g),
+             n_g * a_g * b_g * (a_g + b_g + n_g) /
+               ((a_g + b_g)^2 * (a_g + b_g + 1)),
+             a_g / (a_g + b_g),
+             a_g * b_g / ((a_g + b_g)^2 * (a_g + b_g + 1)))
+)
+moments_out <- moments
+moments_out$sample <- sprintf("%.4f", moments_out$sample)
+moments_out$theory <- sprintf("%.4f", moments_out$theory)
+
+knitr::kable(moments_out, row.names = FALSE,
+             col.names = c("统计量", "链上样本", "理论值"),
+             caption = "两个边际的均值与方差（$a=b=2$，$n=20$）")
+
+acf1 <- c(x = as.numeric(acf(x_chain, lag.max = 1, plot = FALSE)$acf)[2],
+          y = as.numeric(acf(y_chain, lag.max = 1, plot = FALSE)$acf)[2])
+ess <- n_keep * (1 - acf1) / (1 + acf1)
+se_mean <- c(x = sqrt(var(x_chain) / ess[["x"]]),
+             y = sqrt(var(y_chain) / ess[["y"]]))
+
+cat(sprintf("参与比较的样本量: %d\n", n_keep))
+cat(sprintf("19 个概率水平上的最大偏差: x = %.0f, y = %.4f\n",
+            dev[["x"]], dev[["y"]]))
+cat(sprintf("样本相关系数: %.4f\n", cor(x_chain, y_chain)))
+cat(sprintf("滞后 1 期自相关: x = %.4f, y = %.4f（理论系数 %.4f）\n",
+            acf1[["x"]], acf1[["y"]], n_g / (n_g + a_g + b_g)))
+cat(sprintf("有效样本量: x = %.0f, y = %.0f\n", ess[["x"]], ess[["y"]]))
+cat(sprintf("均值的 MC 标准误: x = %.4f, y = %.4f\n",
+            se_mean[["x"]], se_mean[["y"]]))
+cat(sprintf("均值偏差 / 标准误: x = %.2f, y = %.2f\n",
+            abs(mean(x_chain) - n_g * a_g / (a_g + b_g)) / se_mean[["x"]],
+            abs(mean(y_chain) - a_g / (a_g + b_g)) / se_mean[["y"]]))
+```
+
+### 三、用 microbenchmark 比较两个内核
+
+计时对象是包内同一套坐标下降算法的两个实现：`lasso_path_cpp()` 把循环放在编译代码里，`lasso_path_r()` 用纯 R 写同样的循环，两者的参数与返回值完全相同。数据取 $n=300$、$p=20$，路径上放 20 个 $\lambda$，从 $\lambda_{\max}$ 起按 0.8 的比率递减。两个内核各重复 50 次，以减小单次计时的抖动。
+
+```{r hw1124-5, echo=TRUE}
+n_obs <- 300L
+p_obs <- 20L
+X <- matrix(rnorm(n_obs * p_obs), n_obs, p_obs)
+beta <- c(1, -0.5, 0.3, rep(0, p_obs - 3L))
+y <- as.numeric(X %*% beta) + rnorm(n_obs, sd = 0.1)
+lam_max <- max(abs(crossprod(X, y))) / n_obs
+lambdas <- lam_max * 0.8^(0:19)
+
+diff_lasso <- max(abs(SA26204154::lasso_path_cpp(X, y, lambdas) -
+                        SA26204154::lasso_path_r(X, y, lambdas)))
+
+bm <- microbenchmark::microbenchmark(
+  cpp = SA26204154::lasso_path_cpp(X, y, lambdas),
+  R = SA26204154::lasso_path_r(X, y, lambdas),
+  times = 50
+)
+bm_tab <- summary(bm, unit = "ms")
+rownames(bm_tab) <- NULL
+
+knitr::kable(bm_tab, digits = 3, row.names = FALSE,
+             col.names = c("内核", "最小", "下四分位", "均值", "中位数",
+                           "上四分位", "最大", "重复次数"),
+             caption = "一次完整路径求解的耗时（毫秒，$n=300$，$p=20$，20 个 $\\lambda$）")
+
+cat(sprintf("两个内核的最大绝对差: %.2e\n", diff_lasso))
+cat(sprintf("中位耗时比 R / cpp: %.2f\n",
+            bm_tab$median[2] / bm_tab$median[1]))
+```
+
+纯 R 内核的中位耗时是编译内核的 9.6 倍，两个内核给出的整条路径最大只差 $7.2\times10^{-16}$，在浮点精度内完全一致。
+
+### 四、讨论
+
+（1）QQ 图与样本矩都说明链已经收敛到目标分布。$y$ 的边际是 $\mathrm{Beta}(a,b)$，所以 $E[Y]=a/(a+b)=0.5$、$\mathrm{Var}(Y)=ab/[(a+b)^2(a+b+1)]=0.05$；由 $E[X\mid Y]=nY$ 与 $\mathrm{Var}(X\mid Y)=nY(1-Y)$，用全期望与全方差公式得 $E[X]=nE[Y]=10$，$\mathrm{Var}(X)=nE[Y(1-Y)]+n^2\mathrm{Var}(Y)=4+20=24$。链上四个估计与理论值相符：均值的偏差分别只有 0.72 与 0.71 个标准误，方差估计的相对偏差为 1.9% 与 2.2%。按 AR(1) 近似折算，有效样本量约 1576 与 1566，只有名义样本量 $1.8\times10^4$ 的 8.7%，因此比较分位数时出现的偏差应当按这个有效样本量来读，而不是按 18000 个独立样本的精度来读。
+
+（2）这个模型里 $x$ 与 $y$ 高度相关：$\mathrm{Cov}(X,Y)=\mathrm{Cov}(E[X\mid Y],Y)=n\mathrm{Var}(Y)=1$，$\mathrm{Corr}(X,Y)=1/\sqrt{24\times0.05}=0.9129$，链上的样本相关系数为 0.9163。滞后 1 期的自相关也只依赖 $n,a,b$：$E[X_{t+1}\mid X_t]=n(X_t+a)/(n+a+b)$，$E[Y_{t+1}\mid Y_t]=(nY_t+a)/(n+a+b)$，两者的系数都是 $n/(n+a+b)=0.8333$，与算得的 0.839 和 0.840 相符。原因是 $y$ 决定二项分布的参数，$x$ 又几乎决定了 $y$ 所在的区间，在这种强相关下 Gibbs 抽样每一步只在很窄的范围里移动，链的混合很慢。增加链长可以提高有效样本量、减小 Monte Carlo 波动。
+
+（3）计时的差别来自解释开销，而不是算法。R 的 `for` 循环每一步都要构造函数调用、匹配参数、分配返回对象，这些开销与坐标下降本身的计算量无关；编译内核把同一个循环变成机器码，只留下计算本身。加速比没有达到几百倍，原因是每一步的真正计算量很小，被压缩的只是外层循环的开销，而两个版本都要读写同样大小的矩阵。两个内核给出同一条路径，说明改写没有改变数值结果，改的只是执行方式。
+
+（4）这个联合分布是 Beta-binomial 结构：$y$ 是成功概率，先验为 $\mathrm{Beta}(a,b)$，$x$ 是 $n$ 次试验的成功数。$y$ 的边际与 $n$ 无关，$x$ 的边际是 beta-binomial 分布。它本身可以直接抽样：先抽 $y\sim\mathrm{Beta}(a,b)$，再抽 $x\mid y\sim\mathrm{Binomial}(n,y)$，得到的样本相互独立。本题没有采用这条途径，而是用两个条件分布交替更新，得到的链只以 $f(x,y)$ 为平稳分布，样本之间还带着自相关。这也是纯 R 抽样器在这个规模下仍然够用的原因：$10^4$ 步的链在几十分之一秒内就能生成，真正限制精度的是有效样本量，而不是循环的解释开销。

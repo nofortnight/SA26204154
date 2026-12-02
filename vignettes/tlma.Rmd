@@ -1,0 +1,451 @@
+---
+title: "Tangency-Limited Model Averaging"
+author: "Ruike Zhang"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Tangency-Limited Model Averaging}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE, message = FALSE, warning = FALSE,
+  fig.align = "center", fig.width = 6.5, fig.height = 4
+)
+set.seed(2026)
+library(SA26204154)
+```
+
+## The problem
+
+Mean-variance analysis needs the inverse covariance matrix, and with a few dozen
+assets a plug-in estimate of that inverse is dominated by estimation error. The
+consequence is well documented: realised risk overshoots the target, weights are
+unstable from month to month, and the realised Sharpe ratio of the "optimal"
+portfolio is often below that of equal weights.
+
+Tangency-limited model averaging (TLMA) attacks the problem by never inverting a
+large covariance matrix. It builds a library of *candidate* portfolios, each one a
+tangency portfolio estimated on a small random subpool of assets, then averages
+the candidates in two layers. The package `SA26204154` implements this
+construction together with the benchmark portfolios it is usually compared to.
+
+## The estimator
+
+Write $r_t \in \mathbb{R}^N$ for the excess returns of $N$ assets and, when a
+factor model is used, $f_t \in \mathbb{R}^K$ for the factor returns. Regress the
+panel on the factors to obtain residuals $u_t$ and the loading matrix $\hat\beta$.
+The residual panel has mean $\hat\mu_u$ and covariance $\hat\Sigma_u$, and
+
+$$
+\hat\theta_u = \hat\mu_u^\top \hat\Sigma_u^{-1} \hat\mu_u
+$$
+
+is the squared Sharpe ratio of the residual cross-section.
+
+For a subpool $S$ of size $m$, let $\hat\mu_S$, $\hat\Sigma_S$ be the residual
+moments restricted to $S$ and $\hat\theta_S = \hat\mu_S^\top\hat\Sigma_S^{-1}\hat\mu_S$.
+The constant-response target is $r_{c,S} = (1+\hat\theta_S)/\sqrt{\hat\theta_S}$,
+which is the return level at which the tangency portfolio of the subpool would
+attain unit risk. The candidate is the lasso fit of the residuals on the
+constant response,
+
+$$
+\hat\beta_S \in \arg\min_{\|\beta\|_1 \le \lambda} \frac{1}{T}\sum_{t=1}^{T}
+\bigl(r_{c,S} - \beta^\top u_{t,S}\bigr)^2 ,
+\qquad v_S = \iota_S \odot \hat\beta_S ,
+$$
+
+with $\iota_S$ the subpool indicator. Because the response is constant, the
+normal equations $\hat\Sigma_S \hat\beta_S = r_{c,S}\hat\mu_S$ are solved on the
+$\ell_1$ ball, which is what keeps the candidate from exploding when $m$ is small
+relative to $T$.
+
+The $B$ candidates are split into $G$ groups. Inside group $g$ the candidates are
+combined with the non-negative tangency rule
+
+$$
+\tilde v_g = \sum_{k \in \mathcal{G}_g} a_{gk} v_k ,
+\qquad a_{g\cdot} = \frac{[\hat\Sigma_g^{-1}\hat m_g]_+}
+{\mathbf 1^\top[\hat\Sigma_g^{-1}\hat m_g]_+},
+$$
+
+where $\hat m_g$ and $\hat\Sigma_g$ are the mean and covariance of the candidate
+returns $v_k^\top u_t$ inside the group. The outer layer applies the same
+principle to the $G$ group returns, with one of three rules: `mv` uses the
+truncated tangency weights, `mv_sr` uses weights proportional to
+$\max(0, \hat m_g/\hat s_g)$, and `mv_ew` gives every group the same weight.
+
+When factors are supplied, the unit-risk residual direction $v$ is split into a
+stock leg and a factor leg. With $\hat\theta_f$ the squared Sharpe ratio of the
+factor model and $\hat\theta_u$ as above,
+
+$$
+w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
+{\|\hat\Sigma_f^{-1}\hat\mu_f\|} - c_u \hat\beta^\top v,
+\qquad c_u = \sqrt{\frac{\hat\theta_u}{\hat\theta_f+\hat\theta_u}},
+\quad c_f = \sqrt{\frac{\hat\theta_f}{\hat\theta_f+\hat\theta_u}} .
+$$
+
+The factor leg therefore holds the factor tangency portfolio and hedges the factor
+exposure of the stock leg. Finally the joint position $(w, w_f)$ is scaled so that
+its ex-ante risk equals the requested monthly target.
+
+## A first look at the data
+
+The package ships a monthly panel of the Dow Jones Industrial Average
+constituents together with the three Fama-French factors. Returns are in excess of
+the risk-free rate and expressed as decimals.
+
+```{r data-panel}
+data(djia30)
+R <- djia30$R
+F <- djia30$F
+cat("assets :", ncol(R), "\n")
+cat("months :", nrow(R), " (", rownames(R)[1], " to ", rownames(R)[nrow(R)], ")\n", sep = "")
+cat("factors:", paste(colnames(F), collapse = ", "), "\n")
+```
+
+```{r data-summary}
+panel <- rbind(
+  `mean (%/month)` = round(100 * colMeans(cbind(R, F)), 3),
+  `sd (%/month)`   = round(100 * apply(cbind(R, F), 2, sd), 3)
+)
+knitr::kable(t(panel[, c(1:4, ncol(panel) - 2, ncol(panel) - 1, ncol(panel))]),
+             caption = "Four representative assets and the three factors.")
+```
+
+## Estimating one portfolio
+
+`tlma_weights()` estimates a single portfolio from one window of data. The
+arguments that matter are the subpool size `m`, the number of candidates `B`, the
+number of groups `G`, and the outer rule.
+
+```{r weights-one}
+win <- R[421:480, ]
+winF <- F[421:480, ]
+fit <- tlma_weights(win, winF, m = 15L, B = 400L, G = 40L,
+                    rule = "mv", risk_target = 0.05, seed = 1)
+c(theta_u = fit$theta_u, theta_f = fit$theta_f,
+  lambda = fit$lambda, risk = fit$risk)
+```
+
+The return value carries the whole construction, which is what makes the
+estimator inspectable rather than a black box.
+
+```{r weights-inspect}
+cat("candidates      :", ncol(fit$candidates), "\n")
+cat("candidates/group:", paste(table(fit$group)[1:4], collapse = " "), "...\n")
+cat("outer weights   :", paste(round(summary(fit$layer_weights), 3), collapse = " "), "\n")
+cat("assets held     :", sum(fit$weights != 0), "of", length(fit$weights), "\n")
+cat("gross exposure  :", round(sum(abs(fit$weights)), 2), "\n")
+cat("factor position :", paste(names(fit$factor_weights),
+                               round(fit$factor_weights, 3), sep = "=", collapse = "  "), "\n")
+```
+
+The outer weights are uneven rather than diffuse: with 40 groups the uniform share
+would be 0.025, and in this window the median group receives exactly that while the
+largest receives 3.5 times as much and a few groups are shut out. That is the
+selection the second layer performs, and it is mild by design, since the truncated
+tangency rule only zeroes groups whose estimated mean is negative. The factor leg is
+not a free bet: it holds a long position in the factor tangency portfolio and a short
+position in the part of the factor that the stock leg already carries.
+
+## The compiled kernel
+
+Every lasso problem in the package is solved by `lasso_path_cpp()`, a coordinate
+descent written in C++ and registered through Rcpp. `lasso_path_r()` is a readable
+R translation of the same algorithm, included so that the cost of the compiled
+kernel can be measured against a baseline rather than asserted.
+
+```{r kernel-agree}
+set.seed(7)
+X <- matrix(rnorm(240 * 20), 240, 20)
+X[, 1:3] <- X[, 1:3] + rnorm(240)
+y <- X[, 1] - 0.6 * X[, 2] + 0.3 * X[, 3] + rnorm(240, sd = 0.5)
+lam <- 10^seq(log10(0.6), log10(0.02), length.out = 25)
+
+b_r <- lasso_path_r(X, y, lam)
+b_c <- lasso_path_cpp(X, y, lam)
+cat("max |R - C++|        :", format(max(abs(b_r - b_c)), digits = 3), "\n")
+cat("non-zero at smallest :", sum(b_c[, 25] != 0), "of 20\n")
+```
+
+```{r kernel-timing}
+bench <- function(p, reps = 20) {
+  set.seed(11)
+  Xp <- matrix(rnorm(240 * p), 240, p)
+  yp <- Xp[, 1] - 0.5 * Xp[, 2] + rnorm(240)
+  lp <- 10^seq(log10(0.8), log10(0.02), length.out = 25)
+  timeit <- function(g) {
+    t0 <- proc.time()[["elapsed"]]
+    for (i in seq_len(reps)) g()
+    (proc.time()[["elapsed"]] - t0) / reps
+  }
+  t_r <- timeit(function() lasso_path_r(Xp, yp, lp))
+  t_c <- timeit(function() lasso_path_cpp(Xp, yp, lp))
+  data.frame(p = p, R_ms = 1000 * t_r, Cpp_ms = 1000 * t_c, ratio = t_r / t_c)
+}
+knitr::kable(do.call(rbind, lapply(c(20, 50, 100), bench)), digits = 3,
+             caption = "Time of one full penalty path (25 penalties, 240 observations), average of 20 runs.")
+```
+
+Two things are worth reading off this table. The two implementations agree to
+machine precision on the same problem, so the kernel changes the cost of the
+estimator and not the estimator itself; and it is the faster of the two at every size,
+by a factor between four and ten in these runs. The exact multiple moves
+with the problem size and with the load on the machine, so the table supports an
+order-of-magnitude statement rather than a precise one: the R baseline is
+written with vectorised column updates rather than a loop over observations, so it is
+not the caricature that a naive translation would be, but every coordinate update
+still pays for an interpreted call. Since the candidate library solves $B$ lasso
+problems per rebalancing date and the penalty calibration multiplies that by
+`nfold * nlambda`, the constant factor is what makes the default settings
+(`B = 400`, `nlambda = 20`) affordable in a rolling backtest.
+
+## Statistical efficiency on simulated panels
+
+The panel is short and the estimated Tangency portfolio on it is noisy, so the
+comparison that matters is the one under a known data-generating process. The
+design below follows the calibration of the manuscript: the residual volatility and
+the average residual correlation are the ones measured on `djia30`, the second
+moments of the factors are matched to the sample, and the cross-sectional signal is
+placed on a
+handful of assets so that the population Tangency portfolio is known.
+
+```{r sim-design}
+sim_panel <- function(T, N = 100, nsignal = 20, seed = 1,
+                      mu_f = 0.002, sd_f = 0.0443, sd_e = 0.0655, rho = 0.034,
+                      alpha_sig = 0.021) {
+  set.seed(seed)
+  beta <- stats::runif(N, 0.6, 1.4)
+  alpha <- numeric(N)
+  alpha[sample.int(N, nsignal)] <- alpha_sig
+  S <- sd_e^2 * ((1 - rho) * diag(N) + rho * matrix(1, N, N))
+  f <- stats::rnorm(T, mu_f, sd_f)
+  E <- matrix(stats::rnorm(T * N), T, N) %*% chol(S)
+  R <- alpha + outer(f, beta) + E
+  colnames(R) <- paste0("A", seq_len(N))
+  Fm <- matrix(f, T, 1, dimnames = list(NULL, "MKT"))
+  mu <- c(alpha + mu_f * beta, mu_f)
+  Sig <- rbind(cbind(sd_f^2 * tcrossprod(beta) + S, sd_f^2 * beta),
+               c(sd_f^2 * beta, sd_f^2))
+  list(R = R, F = Fm, mu = mu, Sigma = Sig)
+}
+```
+
+The second-moment parameters are the ones measured on `djia30`: residual
+volatility 6.55% per month, average residual correlation 0.034, factor volatility
+4.43%. The cross-sectional intercept is the design knob: one fifth of the universe
+carries a 2.1% monthly alpha, and the factor premium is set to 0.2% per month. The
+next subsection scans the intercept, because the size of the cross-sectional signal
+is what decides whether estimation error matters at all.
+
+The moments of the simulated panel are close to the sample ones, which is the
+sense in which the design is calibrated rather than arbitrary.
+
+```{r sim-calibration}
+sim <- sim_panel(480, seed = 1)
+
+panel_moments <- function(Rm, Fm) {
+  B <- solve(crossprod(Fm), crossprod(Fm, Rm))
+  U <- Rm - Fm %*% B
+  c(asset_sd = 100 * mean(apply(Rm, 2, sd)),
+    factor_sd = 100 * sd(Fm[, 1]),
+    resid_sd = 100 * mean(apply(U, 2, sd)),
+    resid_cor = mean(cor(U)[upper.tri(cor(U))]))
+}
+cm <- rbind(panel = panel_moments(R, F),
+            simulated = panel_moments(sim$R, sim$F))
+knitr::kable(t(cm), digits = 3,
+             caption = "Second moments of the Dow Jones panel and of one simulated panel (% per month).")
+```
+
+The two columns agree to the accuracy that a single simulated panel allows, because
+the design draws the betas, the residual covariance and the factor volatility from
+the sample estimates. The means are not matched and are not meant to be: the sample
+averages are 0.88% per month across assets and 0.62% for the market factor, while the
+design runs at 0.59% and 0.20%. The intercept is the parameter that sets the
+signal-to-noise ratio of the experiment, and it is the one whose effect the next
+subsection scans.
+
+Each repetition draws a panel, estimates every method on the first 241 months with
+a 240-month window, and evaluates the resulting position at the population moments
+rather than at the realised returns. Population evaluation removes the sampling
+noise of the evaluation period and isolates the estimation error of the methods.
+
+```{r sim-run}
+run_rep <- function(i, alpha_sig = 0.021, methods = NULL,
+                    m = 20L, B = 400L, G = 40L) {
+  d <- sim_panel(480, seed = 1000 + i, alpha_sig = alpha_sig)
+  bt <- tlma_backtest(d$R[1:241, ], d$F[1:241, ], window = 240, methods = methods,
+                      m = m, B = B, G = G, risk_target = 0.04,
+                      nlambda = 20L, nfold = 4L, seed = i)
+  W <- rbind(bt$weights[1, , , drop = TRUE],
+             t(bt$factor_weights[1, , , drop = TRUE]))
+  rownames(W) <- NULL
+  mp <- as.numeric(crossprod(d$mu, W))
+  vp <- colSums(W * (d$Sigma %*% W))
+  data.frame(method = colnames(W), sharpe = sqrt(12) * mp / sqrt(vp),
+             risk = 100 * sqrt(vp), rep = i)
+}
+
+methods <- c("tlma_mv", "tlma_sr", "tlma_ew", "avg", "maxser", "mv", "gmv", "ew")
+simres <- do.call(rbind, lapply(1:20, run_rep, methods = methods))
+
+agg <- function(x) {
+  s <- aggregate(cbind(sharpe, risk) ~ method, x, mean)
+  se <- aggregate(sharpe ~ method, x, function(v) sd(v) / sqrt(length(v)))
+  s$se <- se$sharpe
+  s[order(-s$sharpe), ]
+}
+tab <- agg(simres)
+knitr::kable(tab, digits = 3, row.names = FALSE,
+             col.names = c("method", "Sharpe (annualised)", "risk (%/month)", "s.e."),
+             caption = "Population Sharpe ratio and risk over 20 repetitions, 4% monthly risk target.")
+```
+
+The averaging estimators return between 0.70 and 0.76 in Sharpe ratio, three to
+eight standard errors above MAXSER, and far above the plug-in mean-variance
+portfolio. The comparison that would embarrass a careless reading is the risk
+column: the plug-in minimum-variance and mean-variance portfolios realise 6.2% of
+monthly risk against a 4% target, because the sample covariance of a concentrated
+long-short position understates the population risk by more than half. They are
+therefore not being judged at the same risk as the rest, which is why their Sharpe
+ratios are reported next to their realised risk rather than on their own. The
+averaging estimators do not suffer from this: their candidates are standardised to
+unit risk, the aggregation is a non-negative combination, and the final scaling is
+applied to a diversified direction, so the realised risk lands within a quarter of
+a percentage point of the target.
+
+`avg` is the ablation that isolates the contribution of the two-layer structure: it
+uses the same candidate library but averages all 400 candidates with equal weights,
+without groups and without an outer layer. It is better than the two-layer
+estimator here, and the paired difference is stable across repetitions:
+
+```{r sim-paired}
+wide <- reshape(simres[, c("method", "sharpe", "rep")], idvar = "rep",
+                timevar = "method", direction = "wide")
+d <- wide$sharpe.avg - wide$sharpe.tlma_mv
+c(difference = mean(d), se = sd(d) / sqrt(length(d)))
+```
+
+Read the sign of that number correctly. Plain averaging wins by 0.05 in Sharpe
+ratio, about three standard errors of the paired difference, so at this signal
+strength the group structure does not pay for itself: the truncated tangency rule
+spends estimation error on the group returns and buys back less than it spends. Nearly
+all of the improvement over MAXSER and the plug-in optimisers comes from *how the
+candidates are built* (small subpools, unit-risk lasso fits), not from the layer that
+aggregates them. The manuscript reports the opposite sign for that layer, but the
+margin there is a few thousandths of the Q statistic, an order of magnitude below the
+difference measured here. The two results agree that the second layer is a
+second-order correction and disagree on its sign, which is what one should expect of
+an effect that small when it is re-estimated on a different design.
+
+### Where the advantage lives
+
+The comparison above is one point in the design space. The relevant sensitivity is
+the strength of the cross-sectional signal, because averaging candidates can only
+help if the candidates individually contain signal.
+
+```{r sim-snr}
+grid <- expand.grid(alpha = c(0.014, 0.021, 0.028), rep = 1:10)
+snr <- do.call(rbind, lapply(seq_len(nrow(grid)), function(k) {
+  r <- run_rep(grid$rep[k], alpha_sig = grid$alpha[k], methods = methods)
+  r$alpha <- grid$alpha[k]
+  r
+}))
+snr_tab <- aggregate(sharpe ~ method + alpha, snr, mean)
+snr_wide <- reshape(snr_tab, idvar = "method", timevar = "alpha",
+                    direction = "wide")
+names(snr_wide) <- c("method", paste0("alpha=", c(0.014, 0.021, 0.028)))
+snr_wide <- snr_wide[order(-snr_wide[[4]]), ]
+knitr::kable(snr_wide, digits = 3, row.names = FALSE,
+             caption = "Population Sharpe ratio as the size of the cross-sectional intercept changes (10 repetitions per cell).")
+```
+
+The table reads as a transition rather than as a fixed ordering. At the weakest
+signal the minimum-variance portfolio leads, the averaging estimators are in the
+middle, and the plug-in mean-variance portfolio is last by a wide margin: when the
+population tangency portfolio is barely distinguishable from equal weights, there is
+little for an optimiser to estimate and a great deal for it to get wrong. Triple the
+intercept and the ordering turns over. The Sharpe ratio of the averaging estimators
+rises from 0.41 to 1.11, roughly tripling, against 0.36 to 0.57 for equal weights
+and 0.09 to 0.30 for the plug-in mean-variance portfolio, so by the strongest signal
+the averaging estimators lead the field with twice the Sharpe ratio of equal weights
+and the plug-in optimisers are still far behind. The direction of the effect is what
+the construction predicts; the magnitudes say that the advantage of averaging is a
+high-signal phenomenon, not something that appears in any panel regardless of how
+much signal it contains.
+
+## A rolling backtest on the Dow Jones panel
+
+The simulated design has a known answer. The real panel does not, so the last
+exercise re-estimates every method every month on a 60-month window and records the
+out-of-sample return of the following month. Costs are ignored, positions are
+scaled to a 5% monthly risk target, and the subpool size is 20 of the 31 assets, as
+in the manuscript's empirical section.
+
+```{r backtest-real}
+bt <- tlma_backtest(R, F, window = 60L, methods = methods,
+                    m = 20L, B = 400L, G = 40L, risk_target = 0.05,
+                    nlambda = 20L, nfold = 4L, seed = 42)
+knitr::kable(bt$stats, digits = 3, row.names = FALSE,
+             caption = "Out-of-sample performance, 1977-2016, monthly rebalancing, 5% risk target.")
+```
+
+```{r backtest-plot, fig.height = 4}
+cols <- c("black", "steelblue", "darkgreen", "firebrick", "grey40",
+          "orange", "purple", "brown")
+dts <- as.Date(paste0(rownames(bt$wealth), "-01"))
+w <- rbind(rep(1, ncol(bt$wealth)), bt$wealth)
+matplot(c(dts[1] - 31, dts), w, type = "l", lty = 1, log = "y",
+        xlab = "", ylab = "growth of one unit", col = cols)
+legend("topleft", legend = colnames(w), col = cols, lty = 1, bty = "n",
+       cex = 0.8)
+```
+
+The picture is the standard one for this literature, and it is worth reading the
+table without dressing it up. The two methods that are never rescaled, equal weights
+and the minimum-variance portfolio, come out on top with Sharpe ratios of 0.60 and
+0.57, but they do so by running 6.2% and 7.2% of monthly risk against a 5% target,
+so part of their advantage is a leverage effect: they hold full equity beta in a
+sample where equities were rewarded. Among the methods that do respect the risk
+target the ordering is the one the simulation produced: the single-layer average
+leads at 0.443, the three TLMA rules follow at 0.425 to 0.426, MAXSER reaches 0.392,
+and the plug-in mean-variance portfolio is last at 0.232 while realising 7.9% of
+risk. TLMA's realised risk of 4.5% is within half a percentage point of the target,
+and its turnover of 0.63 per month, against 0.84 for the plug-in portfolio and 0.42
+for the minimum-variance portfolio, is not what separates the methods here:
+transaction costs are set to zero in this run, so turnover is reported for
+information rather than charged.
+
+Two caveats belong with the table. The panel is a current-constituent series, so the
+portfolios that hold the index inherit survivorship bias that the rebalancing
+estimators do not, which biases the comparison in favour of `ew` and `gmv`. And 420
+monthly observations are not enough to resolve differences of a few hundredths: the
+standard error of an annualised Sharpe ratio estimated from 35 years of monthly data
+is about 0.17, so only the gap between the top and the bottom of the table is
+distinguishable from zero. The simulated design above is the part of the
+comparison that can be read as a statement about estimation error rather than about
+this particular history.
+
+## What the package contains
+
+| function | role |
+| --- | --- |
+| `tlma_weights()` | one TLMA portfolio from one window, with the full construction returned |
+| `tlma_backtest()` | rolling out-of-sample comparison of TLMA against seven benchmarks |
+| `lasso_path_cpp()` | compiled coordinate descent for the whole penalty path |
+| `lasso_fit_cpp()` | compiled fit at a single penalty |
+| `lasso_lambda_max_cpp()` | smallest penalty that sets every coefficient to zero |
+| `lasso_path_r()` | readable R baseline for the compiled kernel |
+
+`tlma_backtest()` accepts `methods`, and the benchmark names it understands are
+`mv` (plug-in mean-variance), `gmv` (global minimum variance), `ew` (equal weight)
+and `maxser` (the constrained maximum-Sharpe portfolio estimated by a lasso fit on
+the constant-response target). All of them are computed from the same window and
+the same covariance estimator as TLMA, so the comparison does not depend on
+auxiliary choices.

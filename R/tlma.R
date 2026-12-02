@@ -1,0 +1,707 @@
+#' Two-layer model averaging for high-dimensional portfolio selection
+#'
+#' The package implements the two-layer model averaging (TLMA) estimator for
+#' high-dimensional mean-variance portfolios. Candidate portfolios are built by
+#' solving a constant-response lasso on many small random asset subpools, and
+#' the candidates are combined in two layers: a mean-variance rule inside each
+#' group of candidates and a mean-variance, Sharpe-ratio or equal-weight rule
+#' across groups. The lasso kernel is written in C++ and exported through
+#' Rcpp; a pure R implementation of the same solver is provided for
+#' comparison. A rolling backtest function compares TLMA with classical
+#' benchmarks on the same return panel, and the package ships a monthly panel
+#' of Dow Jones constituents for illustration.
+#'
+#' @name SA26204154-package
+#' @aliases SA26204154
+#' @useDynLib SA26204154, .registration = TRUE
+#' @importFrom Rcpp evalCpp
+#' @importFrom stats cov sd
+#' @keywords internal
+"_PACKAGE"
+
+#' Monthly excess returns of Dow Jones constituents
+#'
+#' A balanced panel of monthly excess returns for the constituents of the Dow
+#' Jones Industrial Average over January 1977 to December 2016, together with
+#' the Fama-French three factors. The panel keeps the 31 securities that have a
+#' complete record over the whole evaluation window; a security enters the
+#' panel from the first month it belongs to the index and, for this balanced
+#' subset, stays until the end of the sample.
+#'
+#' @format A list with three components.
+#' \describe{
+#'   \item{R}{A 480 by 31 numeric matrix of monthly excess returns in decimal
+#'     units (0.01 is one percent). Row names are months in \code{"YYYY-MM"}
+#'     form, column names are CRSP permanent security identifiers.}
+#'   \item{F}{A 480 by 3 numeric matrix of Fama-French factor returns in decimal
+#'     units, with columns \code{"MKT"}, \code{"SMB"} and \code{"HML"}.}
+#'   \item{assets}{A character vector with the 31 column names of \code{R}.}
+#' }
+#'
+#' @source CRSP monthly stock file and the Fama-French data library, aligned to
+#'   the historical index membership of the Dow Jones Industrial Average.
+#' @name djia30
+#' @examples
+#' data(djia30)
+#' dim(djia30$R)
+#' round(100 * colMeans(djia30$R)[1:5], 2)
+NULL
+
+# ---------------------------------------------------------------------------
+# Internal helpers (not part of the user-level interface)
+# ---------------------------------------------------------------------------
+
+`%||%` <- function(x, y) if (is.null(x)) y else x
+
+# Evaluate expr with a temporary RNG seed, restoring the caller's stream.
+.with_seed <- function(seed, expr) {
+  if (is.null(seed)) return(expr)
+  if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+    old <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+    on.exit(assign(".Random.seed", old, envir = globalenv()), add = TRUE)
+  } else {
+    on.exit(rm(".Random.seed", envir = globalenv()), add = TRUE)
+  }
+  set.seed(seed)
+  expr
+}
+
+# Validate and coerce a return panel.
+.check_returns <- function(R) {
+  R <- as.matrix(R)
+  if (!is.numeric(R)) stop("'R' must be a numeric matrix of returns")
+  if (anyNA(R)) stop("'R' must not contain missing values")
+  if (nrow(R) < 3L || ncol(R) < 2L) stop("'R' must have at least 3 rows and 2 columns")
+  storage.mode(R) <- "double"
+  R
+}
+
+# Ledoit-Wolf shrinkage of the sample covariance towards a scaled identity.
+.lw_cov <- function(X) {
+  n <- nrow(X)
+  p <- ncol(X)
+  Xc <- X - rep(colMeans(X), each = n)
+  S <- crossprod(Xc) / n
+  if (p < 2L) return(matrix(as.numeric(S), 1L, 1L))
+  mu <- sum(diag(S)) / p
+  target <- mu * diag(p)
+  d2 <- sum((S - target)^2)
+  if (!is.finite(d2) || d2 <= 0) return(S + diag(1e-10, p))
+  sq <- rowSums(Xc^2)
+  quad <- rowSums((Xc %*% S) * Xc)
+  b2 <- (sum(sq^2) - 2 * sum(quad) + n * sum(S^2)) / n^2
+  b2 <- min(max(b2, 0), d2)
+  lambda <- b2 / d2
+  Sig <- lambda * target + (1 - lambda) * S
+  (Sig + t(Sig)) / 2
+}
+
+# Raw mean-variance solution, allowed to take short positions.
+.mv_solve <- function(mu, Sigma) {
+  p <- length(mu)
+  w <- tryCatch(
+    as.numeric(solve(Sigma + diag(1e-10, p), mu)),
+    error = function(e) as.numeric(MASS_ginv(Sigma) %*% mu)
+  )
+  w[!is.finite(w)] <- 0
+  w
+}
+
+# Non-negative tangency direction, normalised to sum to one.
+.mv_direction <- function(mu, Sigma) {
+  p <- length(mu)
+  w <- tryCatch(
+    as.numeric(solve(Sigma + diag(1e-8, p), mu)),
+    error = function(e) as.numeric(MASS_ginv(Sigma) %*% mu)
+  )
+  w[!is.finite(w)] <- 0
+  w <- pmax(w, 0)
+  if (sum(w) < 1e-12) return(rep(1 / p, p))
+  w / sum(w)
+}
+
+# Fallback pseudo-inverse used only when the linear solve fails.
+MASS_ginv <- function(A) {
+  s <- svd(A)
+  tol <- max(dim(A)) * max(s$d) * .Machine$double.eps
+  pos <- s$d > tol
+  if (!any(pos)) return(matrix(0, ncol(A), nrow(A)))
+  s$v[, pos, drop = FALSE] %*% (t(s$u[, pos, drop = FALSE]) / s$d[pos])
+}
+
+# Sharpe-ratio proportional direction: q_j proportional to mu_j / sd_j, clipped at zero.
+.sr_direction <- function(mu, Sigma) {
+  s <- sqrt(pmax(diag(Sigma), 1e-12))
+  q <- pmax(mu / s, 0)
+  if (sum(q) < 1e-12) return(rep(1 / length(mu), length(mu)))
+  q / sum(q)
+}
+
+# Rescale a direction so that its ex-ante risk equals target.
+.scale_to_risk <- function(v, Sigma, target) {
+  risk <- sqrt(as.numeric(crossprod(v, Sigma %*% v)))
+  if (!is.finite(risk) || risk < 1e-12) return(v)
+  v * target / risk
+}
+
+# Geometric penalty grid from the null penalty downwards.
+.penalty_grid <- function(lam_max, nlambda, ratio = 1e-3) {
+  if (!is.finite(lam_max) || lam_max <= 0) return(1e-8)
+  exp(seq(log(lam_max), log(lam_max * ratio), length.out = nlambda))
+}
+
+# Choose the lasso penalty by cross-validated calibration of the realised
+# risk, or as a fixed fraction of the null penalty.
+.select_lambda <- function(X, y, lambda_rule, relambda, nlambda, nfold) {
+  lam_max <- lasso_lambda_max_cpp(X, y)
+  if (lambda_rule == "relative") return(relambda * lam_max)
+  grid <- .penalty_grid(lam_max, nlambda)
+  n <- nrow(X)
+  nfold <- max(2L, min(nfold, n))
+  fold <- ceiling(seq_len(n) * nfold / n)
+  best <- numeric(nfold)
+  for (f in seq_len(nfold)) {
+    tr <- fold != f
+    Xtr <- X[tr, , drop = FALSE]
+    Xva <- X[!tr, , drop = FALSE]
+    path <- lasso_path_cpp(Xtr, y[tr], grid)
+    risks <- apply(path, 2L, function(b) sd(as.numeric(Xva %*% b)))
+    best[f] <- grid[which.min(abs(risks - 1))]
+  }
+  best <- best[best > 0]
+  if (!length(best)) return(relambda * lam_max)
+  exp(mean(log(best)))
+}
+
+# Random asset subpools, one per candidate portfolio.
+.make_subsets <- function(N, m, B, seed) {
+  .with_seed(seed, {
+    out <- matrix(0L, m, B)
+    for (k in seq_len(B)) out[, k] <- sort(sample.int(N, m))
+    out
+  })
+}
+
+# Build the shared candidate library and both aggregation layers.
+.tlma_family <- function(R, m, B, G, lam, rc, shrinkage = TRUE, seed = NULL) {
+  T <- nrow(R)
+  N <- ncol(R)
+  G <- min(G, B)
+
+  idx <- .make_subsets(N, m, B, seed)
+  V <- matrix(0, N, B)
+  for (k in seq_len(B)) {
+    S <- idx[, k]
+    X <- R[, S, drop = FALSE]
+    b <- lasso_fit_cpp(X, rep(rc, T), lam)
+    Sx <- if (shrinkage) .lw_cov(X) else stats::cov(X)
+    risk <- sqrt(as.numeric(crossprod(b, Sx %*% b)))
+    if (is.finite(risk) && risk > 1e-9) V[S, k] <- b / risk
+  }
+
+  CR <- R %*% V
+  gid <- pmin(ceiling(seq_len(B) * G / B), G)
+
+  A <- matrix(0, B, G)
+  GR <- matrix(0, T, G)
+  for (g in seq_len(G)) {
+    cols <- which(gid == g)
+    if (length(cols) == 1L) {
+      A[cols, g] <- 1
+    } else {
+      CRg <- CR[, cols, drop = FALSE]
+      A[cols, g] <- .mv_direction(colMeans(CRg), .lw_cov(CRg))
+    }
+    GR[, g] <- as.numeric(CR[, cols, drop = FALSE] %*% A[cols, g])
+  }
+
+  list(V = V, CR = CR, GR = GR, A = A, gid = gid, G = G)
+}
+
+# Outer layer weights for one aggregation rule.
+.outer_weights <- function(GR, rule) {
+  mu <- colMeans(GR)
+  Sig <- .lw_cov(GR)
+  switch(rule,
+    mv = .mv_direction(mu, Sig),
+    mv_sr = .sr_direction(mu, Sig),
+    mv_ew = rep(1 / ncol(GR), ncol(GR))
+  )
+}
+
+# Moments and factor projection used by every method at one estimation date.
+.estimation_inputs <- function(R, F = NULL, shrinkage = TRUE) {
+  T <- nrow(R)
+  Sig_R <- if (shrinkage) .lw_cov(R) else stats::cov(R)
+  mu_R <- colMeans(R)
+  th <- as.numeric(crossprod(mu_R, solve(Sig_R, mu_R)))
+  out <- list(R = R, U = R, Sig_R = Sig_R, Sig_u = Sig_R, theta_u = th,
+              theta_f = 0, mu_f = NULL, Sig_f = NULL, Beta = NULL,
+              fnames = NULL, Sig_all = Sig_R)
+  if (is.null(F)) return(out)
+
+  F <- as.matrix(F)
+  if (!is.numeric(F)) stop("'F' must be a numeric matrix of factor returns")
+  if (nrow(F) != T) stop("'R' and 'F' must have the same number of rows")
+  if (anyNA(F)) stop("'F' must not contain missing values")
+  storage.mode(F) <- "double"
+  if (is.null(colnames(F))) colnames(F) <- paste0("F", seq_len(ncol(F)))
+
+  K <- ncol(F)
+  mu_f <- colMeans(F)
+  Sig_f <- if (shrinkage) .lw_cov(F) else stats::cov(F)
+  theta_f <- as.numeric(crossprod(mu_f, solve(Sig_f, mu_f)))
+
+  Fc <- F - rep(mu_f, each = T)
+  Rc <- R - rep(mu_R, each = T)
+  Sff <- crossprod(Fc) + diag(1e-10, K)
+  Beta <- tryCatch(solve(Sff, crossprod(Fc, Rc)),
+                   error = function(e) MASS_ginv(Sff) %*% crossprod(Fc, Rc))
+  U <- R - F %*% Beta
+  dimnames(U) <- dimnames(R)
+
+  Sig_u <- if (shrinkage) .lw_cov(U) else stats::cov(U)
+  mu_u <- colMeans(U)
+  theta_u <- as.numeric(crossprod(mu_u, solve(Sig_u, mu_u)))
+
+  out$U <- U
+  out$Sig_u <- Sig_u
+  out$theta_u <- theta_u
+  out$theta_f <- theta_f
+  out$mu_f <- mu_f
+  out$Sig_f <- Sig_f
+  out$Beta <- Beta
+  out$fnames <- colnames(F)
+  out$Sig_all <- if (shrinkage) .lw_cov(cbind(R, F)) else stats::cov(cbind(R, F))
+  out
+}
+
+# Smallest constant-response target that keeps the lasso well posed.
+.rc_from_theta <- function(theta) {
+  if (is.finite(theta) && theta > 1e-12) (1 + theta) / sqrt(theta) else 1
+}
+
+# Map a unit-risk residual-space direction to stock and factor positions.
+.portfolio_from_direction <- function(v, inp, risk_target) {
+  wf <- NULL
+  if (is.null(inp$Beta)) {
+    w <- v
+  } else {
+    tot <- inp$theta_f + inp$theta_u
+    c_u <- if (tot > 1e-12) sqrt(inp$theta_u / tot) else 1
+    c_f <- if (tot > 1e-12) sqrt(inp$theta_f / tot) else 0
+    mu_f <- inp$mu_f
+    Sig_f <- inp$Sig_f
+    raw <- as.numeric(solve(Sig_f + diag(1e-10, length(mu_f)), mu_f))
+    rk <- sqrt(as.numeric(crossprod(raw, Sig_f %*% raw)))
+    w_star <- if (is.finite(rk) && rk > 1e-12) raw / rk else numeric(length(mu_f))
+    w <- c_u * v
+    wf <- c_f * w_star - c_u * as.numeric(inp$Beta %*% v)
+    names(wf) <- inp$fnames
+  }
+  all <- c(w, if (is.null(wf)) numeric(0) else wf)
+  if (!is.null(risk_target)) {
+    risk <- sqrt(as.numeric(crossprod(all, inp$Sig_all %*% all)))
+    if (is.finite(risk) && risk > 1e-12) {
+      s <- risk_target / risk
+      w <- w * s
+      if (!is.null(wf)) wf <- wf * s
+      all <- c(w, if (is.null(wf)) numeric(0) else wf)
+    }
+  }
+  list(weights = w, factor_weights = wf,
+       risk = sqrt(as.numeric(crossprod(all, inp$Sig_all %*% all))))
+}
+
+# Weights of a single stock-only benchmark at one rebalancing date.
+.benchmark_weights <- function(inp, method, risk_target) {
+  N <- ncol(inp$R)
+  w <- switch(method,
+    ew = rep(1 / N, N),
+    mv = .mv_solve(colMeans(inp$R), inp$Sig_R),
+    gmv = .mv_solve(rep(1, N), inp$Sig_R),
+    stop("unknown benchmark method: ", method)
+  )
+  w <- .scale_to_risk(w, inp$Sig_R, risk_target)
+  list(weights = w, factor_weights = NULL,
+       risk = sqrt(as.numeric(crossprod(w, inp$Sig_R %*% w))))
+}
+
+# Position for one method at one rebalancing date, sharing the candidates.
+.weights_one <- function(inp, method, m, B, G, risk_target, shrinkage, seed,
+                         fam = NULL, lam = NULL) {
+  N <- ncol(inp$R)
+  if (method %in% c("tlma_mv", "tlma_sr", "tlma_ew", "avg")) {
+    rc <- .rc_from_theta(inp$theta_u)
+    if (is.null(fam)) fam <- .tlma_family(inp$U, m, B, G, lam, rc, shrinkage, seed)
+    if (method == "avg") {
+      # single-layer benchmark: plain average of all candidate directions
+      v <- as.numeric(rowMeans(fam$V))
+      return(.portfolio_from_direction(v, inp, risk_target))
+    }
+    cvec <- .outer_weights(fam$GR, switch(method, tlma_mv = "mv",
+                                  tlma_sr = "mv_sr", tlma_ew = "mv_ew"))
+    v <- as.numeric(fam$V %*% (fam$A %*% cvec))
+    return(.portfolio_from_direction(v, inp, risk_target))
+  }
+  if (method == "maxser") {
+    rc <- .rc_from_theta(inp$theta_u)
+    b <- lasso_fit_cpp(inp$U, rep(rc, nrow(inp$U)), lam)
+    risk <- sqrt(as.numeric(crossprod(b, inp$Sig_u %*% b)))
+    v <- if (is.finite(risk) && risk > 1e-9) b / risk else rep(1 / N, N)
+    return(.portfolio_from_direction(v, inp, risk_target))
+  }
+  .benchmark_weights(inp, method, risk_target)
+}
+
+# ---------------------------------------------------------------------------
+# Exported functions
+# ---------------------------------------------------------------------------
+
+#' Lasso solution path by coordinate descent (R implementation)
+#'
+#' Reference implementation in pure R of the penalised least-squares solver
+#' \deqn{\min_{\beta} \frac{1}{2T}\|y - X\beta\|_2^2 + \lambda\|\beta\|_1,}
+#' solved along a decreasing grid of penalties with warm starts. It returns the
+#' same quantities as [lasso_path_cpp()] and exists so that the cost of the
+#' compiled kernel can be measured against a readable baseline; see the
+#' package vignette for the timing comparison.
+#'
+#' @param X Numeric design matrix of dimension \eqn{T \times p}.
+#' @param y Numeric response vector of length \eqn{T}.
+#' @param lambdas Numeric vector of non-negative penalties. The returned columns
+#'   follow the order of this argument.
+#' @param max_iter Maximum number of coordinate-descent sweeps per penalty.
+#' @param tol Convergence tolerance on the largest absolute coefficient change
+#'   in one sweep.
+#'
+#' @return A numeric matrix with \eqn{p} rows and one column per entry of
+#'   `lambdas`, holding the coefficient vector at each penalty.
+#'
+#' @examples
+#' set.seed(1)
+#' X <- matrix(rnorm(200 * 8), 200, 8)
+#' y <- X[, 1] - 0.5 * X[, 2] + rnorm(200, sd = 0.1)
+#' fit <- lasso_path_r(X, y, c(0.2, 0.1, 0.05))
+#' round(fit, 3)
+#'
+#' @seealso [lasso_path_cpp()], [tlma_weights()]
+#' @export
+lasso_path_r <- function(X, y, lambdas, max_iter = 1000L, tol = 1e-7) {
+  X <- as.matrix(X)
+  storage.mode(X) <- "double"
+  y <- as.numeric(y)
+  lambdas <- as.numeric(lambdas)
+  if (nrow(X) != length(y)) stop("'X' and 'y' have incompatible dimensions")
+  if (length(lambdas) < 1L) stop("'lambdas' must contain at least one value")
+  if (any(lambdas < 0)) stop("'lambdas' must be non-negative")
+
+  n <- nrow(X)
+  p <- ncol(X)
+  xnorm <- colSums(X^2) / n
+  out <- matrix(0, p, length(lambdas))
+  beta <- numeric(p)
+  ord <- order(lambdas, decreasing = TRUE)
+
+  for (k in ord) {
+    lambda <- lambdas[k]
+    res <- y - as.numeric(X %*% beta)
+    for (it in seq_len(max_iter)) {
+      max_change <- 0
+      for (j in seq_len(p)) {
+        if (xnorm[j] < 1e-14) next
+        bj <- beta[j]
+        g <- sum(X[, j] * res) / n + xnorm[j] * bj
+        bnew <- sign(g) * max(abs(g) - lambda, 0) / xnorm[j]
+        d <- bnew - bj
+        if (d != 0) {
+          res <- res - d * X[, j]
+          beta[j] <- bnew
+          max_change <- max(max_change, abs(d))
+        }
+      }
+      if (max_change < tol) break
+    }
+    out[, k] <- beta
+  }
+  out
+}
+
+#' Two-layer model averaging portfolio weights
+#'
+#' Estimates mean-variance portfolio weights by two-layer model averaging. A
+#' library of \eqn{B} candidate portfolios is generated by drawing random
+#' asset subpools of size \eqn{m} and solving a constant-response lasso on each
+#' of them, with the candidates standardised to unit ex-ante risk. Candidates
+#' are split into \eqn{G} contiguous groups; a mean-variance rule aggregates
+#' the candidates inside each group, and a second layer aggregates the group
+#' representatives with a mean-variance (\code{"mv"}), Sharpe-ratio
+#' (\code{"mv_sr"}) or equal-weight (\code{"mv_ew"}) rule.
+#'
+#' The constant-response lasso solves
+#' \deqn{\hat\beta_S = \arg\min_{\beta} \frac{1}{2T}\|r_c \mathbf{1} - R_S\beta\|_2^2 + \lambda\|\beta\|_1}
+#' on the subpool \eqn{S} of size \eqn{m}, where the constant
+#' \eqn{r_c = (1+\theta)/\sqrt{\theta}} is built from the ex-ante squared Sharpe
+#' ratio \eqn{\theta = \mu^\top \Sigma^{-1} \mu} of the training panel. Because
+#' every candidate is afterwards rescaled to unit risk, the level of \eqn{r_c}
+#' only interacts with the penalty through the sparsity of the solution.
+#'
+#' @param R Numeric return matrix with \eqn{T} rows (periods) and \eqn{N}
+#'   columns (assets). Missing values are not allowed.
+#' @param F Optional matrix of factor returns with \eqn{T} rows. When supplied,
+#'   the candidates are built on the residuals of a multivariate regression of
+#'   \code{R} on \code{F}, and the factor position implied by the construction
+#'   (the tangency portfolio in factor space minus the beta hedge of the stock
+#'   position) is added and returned in \code{factor_weights}.
+#' @param m Size of each random asset subpool.
+#' @param B Number of candidate portfolios.
+#' @param G Number of groups used in the outer layer.
+#' @param rule Outer aggregation rule; one of \code{"mv"} (mean-variance),
+#'   \code{"mv_sr"} (Sharpe-ratio proportional) or \code{"mv_ew"} (equal
+#'   weight).
+#' @param risk_target Target monthly risk (standard deviation) of the returned
+#'   portfolio. When \code{NULL} the unit-risk direction is returned unscaled.
+#' @param lambda Lasso penalty. When \code{NULL} it is chosen by
+#'   \code{lambda_rule}.
+#' @param lambda_rule How to choose the penalty when \code{lambda} is
+#'   \code{NULL}: \code{"cv"} calibrates it by five-fold cross-validation so
+#'   that the held-out risk is close to one, \code{"relative"} uses
+#'   \code{relambda} times the null penalty.
+#' @param relambda Fraction of the null penalty used by the
+#'   \code{"relative"} rule.
+#' @param nlambda Number of penalties on the cross-validation grid.
+#' @param nfold Number of cross-validation folds.
+#' @param shrinkage Logical; use the Ledoit-Wolf shrinkage covariance instead of
+#'   the sample covariance when standardising candidates and aggregating.
+#' @param seed Optional integer seed for the subpool draws.
+#'
+#' @return A list with components
+#' \describe{
+#'   \item{weights}{Named numeric vector of length \eqn{N} with the estimated
+#'     stock weights.}
+#'   \item{factor_weights}{Named numeric vector of factor positions, or
+#'     \code{NULL} when \code{F} is not supplied.}
+#'   \item{risk}{Ex-ante monthly risk of the combined stock and factor
+#'     position.}
+#'   \item{candidates}{The \eqn{N \times B} matrix of unit-risk candidate
+#'     portfolios.}
+#'   \item{candidate_returns}{The \eqn{T \times B} matrix of candidate returns.}
+#'   \item{group}{Integer vector of length \eqn{B} assigning candidates to
+#'     groups.}
+#'   \item{group_weights}{The \eqn{B \times G} matrix of inner-layer weights.}
+#'   \item{layer_weights}{Numeric vector of length \eqn{G} with the outer-layer
+#'     weights.}
+#'   \item{group_returns}{The \eqn{T \times G} matrix of group returns.}
+#'   \item{theta_u}{Estimated squared Sharpe ratio of the residual panel.}
+#'   \item{theta_f}{Estimated squared Sharpe ratio of the factor model.}
+#'   \item{lambda}{Penalty actually used.}
+#'   \item{rule}{The outer aggregation rule.}
+#' }
+#'
+#' @examples
+#' set.seed(2)
+#' R <- matrix(rnorm(120 * 12, 0.008, 0.05), 120, 12)
+#' fit <- tlma_weights(R, m = 4, B = 20, G = 5, rule = "mv", risk_target = 0.04)
+#' round(fit$weights, 3)
+#' fit$layer_weights
+#'
+#' @seealso [tlma_backtest()], [lasso_path_cpp()]
+#' @export
+tlma_weights <- function(R, F = NULL, m = 10L, B = 100L, G = 10L,
+                         rule = c("mv", "mv_sr", "mv_ew"),
+                         risk_target = NULL, lambda = NULL,
+                         lambda_rule = c("cv", "relative"), relambda = 0.1,
+                         nlambda = 25L, nfold = 5L, shrinkage = TRUE,
+                         seed = NULL) {
+  rule <- match.arg(rule)
+  lambda_rule <- match.arg(lambda_rule)
+  R <- .check_returns(R)
+  N <- ncol(R)
+  T <- nrow(R)
+  m <- as.integer(m)
+  B <- as.integer(B)
+  G <- as.integer(G)
+  if (m < 1L || m > N) stop("'m' must be between 1 and the number of assets")
+  if (B < 1L) stop("'B' must be a positive integer")
+  if (G < 1L) stop("'G' must be a positive integer")
+
+  inp <- .estimation_inputs(R, F, shrinkage)
+  rc <- .rc_from_theta(inp$theta_u)
+  lam <- lambda %||% .select_lambda(inp$U, rep(rc, T), lambda_rule, relambda,
+                                    nlambda, nfold)
+
+  fam <- .tlma_family(inp$U, m, B, G, lam, rc, shrinkage, seed)
+  cvec <- .outer_weights(fam$GR, rule)
+  v <- as.numeric(fam$V %*% (fam$A %*% cvec))
+  pos <- .portfolio_from_direction(v, inp, risk_target)
+  names(pos$weights) <- colnames(R)
+
+  list(
+    weights = pos$weights,
+    factor_weights = pos$factor_weights,
+    risk = pos$risk,
+    candidates = fam$V,
+    candidate_returns = fam$CR,
+    group = fam$gid,
+    group_weights = fam$A,
+    layer_weights = cvec,
+    group_returns = fam$GR,
+    theta_u = inp$theta_u,
+    theta_f = inp$theta_f,
+    lambda = lam,
+    rule = rule
+  )
+}
+
+#' Rolling backtest of TLMA against benchmark portfolios
+#'
+#' Re-estimates the portfolio weights every period on a rolling window of past
+#' returns and records the out-of-sample return of each method on the following
+#' period. The candidate library is generated once per rebalancing date and
+#' shared by the three TLMA rules and by the single-layer averaging benchmark,
+#' so that the comparison isolates the effect of the aggregation rule.
+#'
+#' @param R Numeric return matrix with \eqn{T} rows (periods) and \eqn{N}
+#'   columns (assets).
+#' @param F Optional factor return matrix with \eqn{T} rows, passed on to
+#'   [tlma_weights()]. When supplied, the TLMA and \code{"maxser"} positions
+#'   carry the factor layer and earn the factor returns as well, while the
+#'   remaining benchmarks stay stock-only.
+#' @param window Number of past periods used for estimation at each date.
+#' @param methods Character vector of methods to evaluate. \code{"tlma_mv"},
+#'   \code{"tlma_sr"} and \code{"tlma_ew"} are the three TLMA rules,
+#'   \code{"avg"} is single-layer mean-variance averaging of the same
+#'   candidates, \code{"maxser"} is a single-pool constant-response lasso,
+#'   \code{"mv"} and \code{"gmv"} are the tangency and minimum-variance
+#'   portfolios, and \code{"ew"} is the equal-weight portfolio.
+#' @param m Size of each random asset subpool.
+#' @param B Number of candidate portfolios.
+#' @param G Number of groups used in the outer layer.
+#' @param risk_target Target monthly risk to which every method is rescaled.
+#' @param lambda Lasso penalty; chosen internally when \code{NULL}.
+#' @param lambda_rule Penalty selection rule, as in [tlma_weights()].
+#' @param relambda Fraction of the null penalty for the \code{"relative"} rule.
+#' @param nlambda Number of penalties on the cross-validation grid.
+#' @param nfold Number of cross-validation folds.
+#' @param cost Proportional transaction cost charged on turnover.
+#' @param shrinkage Logical; use the Ledoit-Wolf shrinkage covariance.
+#' @param seed Optional integer seed for the subpool draws.
+#'
+#' @return A list with components
+#' \describe{
+#'   \item{returns}{A matrix of out-of-sample returns, one column per method.}
+#'   \item{wealth}{A matrix of cumulative wealth indices, one column per
+#'     method.}
+#'   \item{stats}{A data frame with the annualised Sharpe ratio, monthly mean,
+#'     monthly volatility, cumulative return and average turnover of each
+#'     method.}
+#'   \item{weights}{An array of estimated stock weights, indexed by date, asset
+#'     and method.}
+#'   \item{factor_weights}{An array of estimated factor positions with the same
+#'     first and third dimensions as \code{weights}, or \code{NULL} when
+#'     \code{F} is not supplied.}
+#' }
+#'
+#' @examples
+#' \dontrun{
+#' data(djia30)
+#' bt <- tlma_backtest(djia30$R, djia30$F, window = 60, m = 8, B = 40, G = 8,
+#'                     risk_target = 0.04)
+#' bt$stats
+#' }
+#'
+#' @seealso [tlma_weights()]
+#' @export
+tlma_backtest <- function(R, F = NULL, window = 60L,
+                          methods = c("tlma_mv", "tlma_sr", "tlma_ew", "avg",
+                                      "maxser", "mv", "gmv", "ew"),
+                          m = 10L, B = 100L, G = 10L, risk_target = 0.04,
+                          lambda = NULL, lambda_rule = c("cv", "relative"),
+                          relambda = 0.1, nlambda = 25L, nfold = 5L,
+                          cost = 0, shrinkage = TRUE, seed = NULL) {
+  lambda_rule <- match.arg(lambda_rule)
+  R <- .check_returns(R)
+  T <- nrow(R)
+  N <- ncol(R)
+  if (!is.null(F)) {
+    F <- as.matrix(F)
+    if (!is.numeric(F)) stop("'F' must be a numeric matrix of factor returns")
+    if (nrow(F) != T) stop("'R' and 'F' must have the same number of rows")
+    if (is.null(rownames(F))) rownames(F) <- rownames(R)
+    if (is.null(colnames(F))) colnames(F) <- paste0("F", seq_len(ncol(F)))
+    storage.mode(F) <- "double"
+  }
+  K <- if (is.null(F)) 0L else ncol(F)
+  window <- as.integer(window)
+  if (window < 2L || window >= T) stop("'window' must be between 2 and T - 1")
+  methods <- unique(methods)
+  known <- c("tlma_mv", "tlma_sr", "tlma_ew", "avg", "maxser", "mv", "gmv", "ew")
+  if (any(!methods %in% known)) {
+    stop("unknown method(s): ", paste(setdiff(methods, known), collapse = ", "))
+  }
+
+  dates <- rownames(R)
+  if (is.null(dates)) dates <- as.character(seq_len(T))
+  eval_dates <- dates[(window + 1L):T]
+  rets <- matrix(NA_real_, length(eval_dates), length(methods),
+                 dimnames = list(eval_dates, methods))
+  wts <- array(NA_real_, dim = c(length(eval_dates), N, length(methods)),
+               dimnames = list(eval_dates, colnames(R), methods))
+  fwt <- if (K == 0L) NULL else {
+    array(NA_real_, dim = c(length(eval_dates), K, length(methods)),
+          dimnames = list(eval_dates, colnames(F), methods))
+  }
+  prev <- matrix(0, N, length(methods), dimnames = list(colnames(R), methods))
+  prev_f <- matrix(0, K, length(methods))
+  turn_mat <- matrix(0, length(eval_dates), length(methods))
+  need_family <- any(methods %in% c("tlma_mv", "tlma_sr", "tlma_ew", "avg"))
+  need_lasso <- any(methods %in% c("tlma_mv", "tlma_sr", "tlma_ew", "avg",
+                                   "maxser"))
+
+  for (i in seq_along(eval_dates)) {
+    t <- window + i
+    tr <- R[(t - window):(t - 1L), , drop = FALSE]
+    tf <- if (K > 0L) F[(t - window):(t - 1L), , drop = FALSE] else NULL
+    inp <- .estimation_inputs(tr, tf, shrinkage)
+    rc <- .rc_from_theta(inp$theta_u)
+    lam <- NULL
+    if (need_lasso) {
+      lam <- lambda %||% .select_lambda(inp$U, rep(rc, nrow(tr)), lambda_rule,
+                                        relambda, nlambda, nfold)
+    }
+    fam <- NULL
+    if (need_family) fam <- .tlma_family(inp$U, m, B, G, lam, rc, shrinkage, seed)
+
+    for (j in seq_along(methods)) {
+      pos <- .weights_one(inp, methods[j], m, B, G, risk_target, shrinkage, seed,
+                          fam, lam)
+      w <- pos$weights
+      wf <- if (is.null(pos$factor_weights)) numeric(K) else pos$factor_weights
+      turn <- sum(abs(w - prev[, j]))
+      if (K > 0L) turn <- turn + sum(abs(wf - prev_f[, j]))
+      turn_mat[i, j] <- turn
+      rets[i, j] <- sum(w * R[t, ]) +
+        (if (K > 0L) sum(wf * F[t, ]) else 0) - cost * turn
+      wts[i, , j] <- w
+      prev[, j] <- w
+      if (K > 0L) {
+        fwt[i, , j] <- wf
+        prev_f[, j] <- wf
+      }
+    }
+  }
+
+  wealth <- matrix(NA_real_, nrow(rets), ncol(rets), dimnames = dimnames(rets))
+  for (j in seq_along(methods)) wealth[, j] <- cumprod(1 + rets[, j])
+  stats <- data.frame(
+    method = methods,
+    sharpe = sqrt(12) * colMeans(rets) / apply(rets, 2L, sd),
+    mean_monthly = 100 * colMeans(rets),
+    vol_monthly = 100 * apply(rets, 2L, sd),
+    cum_return = 100 * (wealth[nrow(wealth), ] - 1),
+    turnover = colMeans(turn_mat),
+    row.names = NULL
+  )
+  list(returns = rets, wealth = wealth, stats = stats, weights = wts,
+       factor_weights = fwt)
+}
