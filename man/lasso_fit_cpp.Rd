@@ -25,3 +25,10 @@ Small wrapper around the coordinate-descent solver used by
 \code{\link{tlma_weights}()} and \code{\link{tlma_backtest}()} when the penalty is fixed and only
 one solution is needed.
 }
+\examples{
+set.seed(1)
+X <- matrix(rnorm(200 * 8), 200, 8)
+y <- X[, 1] - 0.5 * X[, 2] + rnorm(200, sd = 0.1)
+round(lasso_fit_cpp(X, y, 0.1), 3)
+
+}

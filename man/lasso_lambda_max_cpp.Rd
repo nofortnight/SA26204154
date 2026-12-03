@@ -19,3 +19,10 @@ Returns \eqn{\max_j |x_j^\top y| / T}, the smallest penalty that shrinks
 every coordinate-descent coefficient to zero. It is used to build the
 penalty grid in \code{\link{tlma_weights}()}.
 }
+\examples{
+set.seed(1)
+X <- matrix(rnorm(200 * 8), 200, 8)
+y <- X[, 1] - 0.5 * X[, 2] + rnorm(200, sd = 0.1)
+lasso_lambda_max_cpp(X, y)
+
+}

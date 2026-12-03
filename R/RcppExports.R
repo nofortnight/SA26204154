@@ -48,6 +48,12 @@ lasso_path_cpp <- function(X, y, lambdas, max_iter = 1000L, tol = 1e-7) {
 #'
 #' @return A numeric vector of length \eqn{p} with the fitted coefficients.
 #'
+#' @examples
+#' set.seed(1)
+#' X <- matrix(rnorm(200 * 8), 200, 8)
+#' y <- X[, 1] - 0.5 * X[, 2] + rnorm(200, sd = 0.1)
+#' round(lasso_fit_cpp(X, y, 0.1), 3)
+#'
 #' @export
 lasso_fit_cpp <- function(X, y, lambda, max_iter = 1000L, tol = 1e-7) {
     .Call(`_SA26204154_lasso_fit_cpp`, X, y, lambda, max_iter, tol)
@@ -63,6 +69,12 @@ lasso_fit_cpp <- function(X, y, lambda, max_iter = 1000L, tol = 1e-7) {
 #' @param y Numeric response vector of length \eqn{T}.
 #'
 #' @return A single non-negative number.
+#'
+#' @examples
+#' set.seed(1)
+#' X <- matrix(rnorm(200 * 8), 200, 8)
+#' y <- X[, 1] - 0.5 * X[, 2] + rnorm(200, sd = 0.1)
+#' lasso_lambda_max_cpp(X, y)
 #'
 #' @export
 lasso_lambda_max_cpp <- function(X, y) {

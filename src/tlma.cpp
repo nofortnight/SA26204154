@@ -160,6 +160,12 @@ NumericMatrix lasso_path_cpp(NumericMatrix X, NumericVector y,
 //'
 //' @return A numeric vector of length \eqn{p} with the fitted coefficients.
 //'
+//' @examples
+//' set.seed(1)
+//' X <- matrix(rnorm(200 * 8), 200, 8)
+//' y <- X[, 1] - 0.5 * X[, 2] + rnorm(200, sd = 0.1)
+//' round(lasso_fit_cpp(X, y, 0.1), 3)
+//'
 //' @export
 // [[Rcpp::export]]
 NumericVector lasso_fit_cpp(NumericMatrix X, NumericVector y,
@@ -184,6 +190,12 @@ NumericVector lasso_fit_cpp(NumericMatrix X, NumericVector y,
 //' @param y Numeric response vector of length \eqn{T}.
 //'
 //' @return A single non-negative number.
+//'
+//' @examples
+//' set.seed(1)
+//' X <- matrix(rnorm(200 * 8), 200, 8)
+//' y <- X[, 1] - 0.5 * X[, 2] + rnorm(200, sd = 0.1)
+//' lasso_lambda_max_cpp(X, y)
 //'
 //' @export
 // [[Rcpp::export]]
