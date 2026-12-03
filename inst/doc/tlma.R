@@ -80,13 +80,14 @@ sim_panel <- function(T, N = 100, nsignal = 20, seed = 1,
   S <- sd_e^2 * ((1 - rho) * diag(N) + rho * matrix(1, N, N))
   f <- stats::rnorm(T, mu_f, sd_f)
   E <- matrix(stats::rnorm(T * N), T, N) %*% chol(S)
-  R <- alpha + outer(f, beta) + E
+  R <- sweep(outer(f, beta), 2L, alpha, "+") + E
   colnames(R) <- paste0("A", seq_len(N))
   Fm <- matrix(f, T, 1, dimnames = list(NULL, "MKT"))
   mu <- c(alpha + mu_f * beta, mu_f)
   Sig <- rbind(cbind(sd_f^2 * tcrossprod(beta) + S, sd_f^2 * beta),
                c(sd_f^2 * beta, sd_f^2))
-  list(R = R, F = Fm, mu = mu, Sigma = Sig)
+  list(R = R, F = Fm, mu = mu, Sigma = Sig,
+       theta_u_true = as.numeric(crossprod(alpha, solve(S, alpha))))
 }
 
 ## ----sim-calibration----------------------------------------------------------
@@ -117,8 +118,9 @@ run_rep <- function(i, alpha_sig = 0.021, methods = NULL,
   rownames(W) <- NULL
   mp <- as.numeric(crossprod(d$mu, W))
   vp <- colSums(W * (d$Sigma %*% W))
+  theta_star <- as.numeric(crossprod(d$mu, solve(d$Sigma, d$mu)))
   data.frame(method = colnames(W), sharpe = sqrt(12) * mp / sqrt(vp),
-             risk = 100 * sqrt(vp), rep = i)
+             risk = 100 * sqrt(vp), oracle = sqrt(12 * theta_star), rep = i)
 }
 
 methods <- c("tlma_mv", "tlma_sr", "tlma_ew", "avg", "maxser", "mv", "gmv", "ew")
@@ -140,6 +142,46 @@ wide <- reshape(simres[, c("method", "sharpe", "rep")], idvar = "rep",
                 timevar = "method", direction = "wide")
 d <- wide$sharpe.avg - wide$sharpe.tlma_mv
 c(difference = mean(d), se = sd(d) / sqrt(length(d)))
+
+## ----sim-efficiency-----------------------------------------------------------
+eff <- aggregate(sharpe ~ method, simres, mean)
+oracle <- mean(tapply(simres$oracle, simres$rep, function(v) v[1]))
+eff$loss <- oracle - eff$sharpe
+eff$risk_ratio <- (oracle / eff$sharpe)^2
+eff$werr <- 2 * (1 - eff$sharpe / oracle)
+eff <- eff[order(-eff$sharpe), ]
+knitr::kable(eff[, c("method", "sharpe", "loss", "risk_ratio", "werr")],
+             digits = 3, row.names = FALSE,
+             col.names = c("method", "Sharpe", "Sharpe loss", "risk ratio",
+                           "weight error"),
+             caption = paste0("Positions evaluated at the population moments, ",
+                              "20 repetitions. The oracle attains a Sharpe ratio of ",
+                              round(oracle, 2), "; the last three columns are exact ",
+                              "transformations of the Sharpe column."))
+
+## ----sim-theta----------------------------------------------------------------
+theta_check <- t(sapply(1:20, function(i) {
+  d <- sim_panel(480, seed = 1000 + i, alpha_sig = 0.021)
+  fit <- tlma_weights(d$R[1:240, ], d$F[1:240, ], m = 20L, B = 4L, G = 2L,
+                      rule = "mv", nlambda = 2L, nfold = 2L, seed = i)
+  c(truth = d$theta_u_true, estimate = fit$theta_u, factor = fit$theta_f)
+}))
+rc <- function(theta) (1 + theta) / sqrt(theta)
+theta_f_true <- 0.002^2 / 0.0443^2
+theta_tab <- data.frame(
+  quantity = c("theta_u", "theta_f", "r_c"),
+  population = c(mean(theta_check[, "truth"]), theta_f_true,
+                 rc(mean(theta_check[, "truth"]))),
+  estimate = c(mean(theta_check[, "estimate"]), mean(theta_check[, "factor"]),
+               mean(rc(theta_check[, "estimate"])))
+)
+theta_fmt <- function(x) {
+  vapply(x, function(v) formatC(v, format = "f", digits = if (v < 0.01) 5 else 3),
+         character(1))
+}
+theta_tab[, -1] <- lapply(theta_tab[, -1], theta_fmt)
+knitr::kable(theta_tab, row.names = FALSE,
+             caption = "Residual squared Sharpe ratio, factor squared Sharpe ratio and the implied response constant: population values against the plug-in estimates of a 240-month window, 20 repetitions.")
 
 ## ----sim-snr------------------------------------------------------------------
 grid <- expand.grid(alpha = c(0.014, 0.021, 0.028), rep = 1:10)

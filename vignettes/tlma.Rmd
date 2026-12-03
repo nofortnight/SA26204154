@@ -226,13 +226,14 @@ sim_panel <- function(T, N = 100, nsignal = 20, seed = 1,
   S <- sd_e^2 * ((1 - rho) * diag(N) + rho * matrix(1, N, N))
   f <- stats::rnorm(T, mu_f, sd_f)
   E <- matrix(stats::rnorm(T * N), T, N) %*% chol(S)
-  R <- alpha + outer(f, beta) + E
+  R <- sweep(outer(f, beta), 2L, alpha, "+") + E
   colnames(R) <- paste0("A", seq_len(N))
   Fm <- matrix(f, T, 1, dimnames = list(NULL, "MKT"))
   mu <- c(alpha + mu_f * beta, mu_f)
   Sig <- rbind(cbind(sd_f^2 * tcrossprod(beta) + S, sd_f^2 * beta),
                c(sd_f^2 * beta, sd_f^2))
-  list(R = R, F = Fm, mu = mu, Sigma = Sig)
+  list(R = R, F = Fm, mu = mu, Sigma = Sig,
+       theta_u_true = as.numeric(crossprod(alpha, solve(S, alpha))))
 }
 ```
 
@@ -288,8 +289,9 @@ run_rep <- function(i, alpha_sig = 0.021, methods = NULL,
   rownames(W) <- NULL
   mp <- as.numeric(crossprod(d$mu, W))
   vp <- colSums(W * (d$Sigma %*% W))
+  theta_star <- as.numeric(crossprod(d$mu, solve(d$Sigma, d$mu)))
   data.frame(method = colnames(W), sharpe = sqrt(12) * mp / sqrt(vp),
-             risk = 100 * sqrt(vp), rep = i)
+             risk = 100 * sqrt(vp), oracle = sqrt(12 * theta_star), rep = i)
 }
 
 methods <- c("tlma_mv", "tlma_sr", "tlma_ew", "avg", "maxser", "mv", "gmv", "ew")
@@ -307,18 +309,25 @@ knitr::kable(tab, digits = 3, row.names = FALSE,
              caption = "Population Sharpe ratio and risk over 20 repetitions, 4% monthly risk target.")
 ```
 
-The averaging estimators return between 0.70 and 0.76 in Sharpe ratio, three to
-eight standard errors above MAXSER, and far above the plug-in mean-variance
-portfolio. The comparison that would embarrass a careless reading is the risk
-column: the plug-in minimum-variance and mean-variance portfolios realise 6.2% of
-monthly risk against a 4% target, because the sample covariance of a concentrated
-long-short position understates the population risk by more than half. They are
-therefore not being judged at the same risk as the rest, which is why their Sharpe
-ratios are reported next to their realised risk rather than on their own. The
-averaging estimators do not suffer from this: their candidates are standardised to
-unit risk, the aggregation is a non-negative combination, and the final scaling is
-applied to a diversified direction, so the realised risk lands within a quarter of
-a percentage point of the target.
+The averaging estimators return between 3.86 and 3.91 in Sharpe ratio, 83 to 84 per
+cent of the 4.65 that the population moments allow, against 3.64 for MAXSER and 3.30
+for the plug-in mean-variance portfolio. The two diversified benchmarks are far behind,
+at 0.58 for the minimum-variance portfolio and 0.46 for equal weights, and the design
+explains why: eighty of the hundred assets carry no intercept, so a portfolio spread
+evenly over the universe dilutes the few profitable directions instead of tracking
+them. That is a property of a sparse signal, and it is the one respect in which this
+design is kinder to the averaging estimators than the real panel is, where equal
+weights turned out to be the strongest single method.
+
+The comparison that would embarrass a careless reading is the risk column: the plug-in
+minimum-variance and mean-variance portfolios realise 6.2% of monthly risk against a
+4% target, because the sample covariance of a concentrated long-short position
+understates the population risk by more than half. They are therefore not being judged
+at the same risk as the rest, which is why their Sharpe ratios are reported next to
+their realised risk rather than on their own. The averaging estimators do not suffer
+from this: their candidates are standardised to unit risk, the aggregation is a
+non-negative combination, and the final scaling is applied to a diversified direction,
+so the realised risk lands within 0.6 percentage points of the target.
 
 `avg` is the ablation that isolates the contribution of the two-layer structure: it
 uses the same candidate library but averages all 400 candidates with equal weights,
@@ -333,7 +342,7 @@ c(difference = mean(d), se = sd(d) / sqrt(length(d)))
 ```
 
 Read the sign of that number correctly. Plain averaging wins by 0.05 in Sharpe
-ratio, about three standard errors of the paired difference, so at this signal
+ratio, five standard errors of the paired difference, so at this signal
 strength the group structure does not pay for itself: the truncated tangency rule
 spends estimation error on the group returns and buys back less than it spends. Nearly
 all of the improvement over MAXSER and the plug-in optimisers comes from *how the
@@ -344,11 +353,119 @@ difference measured here. The two results agree that the second layer is a
 second-order correction and disagree on its sign, which is what one should expect of
 an effect that small when it is re-estimated on a different design.
 
+### Statistical efficiency against a known oracle
+
+Because the design knows its own moments, the positions can be scored against the
+portfolio that the moments imply, which is what statistical efficiency means in this
+problem. The best attainable annualised Sharpe ratio is $\sqrt{12\,\theta^\star}$ with
+$\theta^\star=\mu^\top\Sigma^{-1}\mu$, so every estimate can be expressed as a fraction
+of an attainable ceiling rather than as a number on its own.
+
+```{r sim-efficiency}
+eff <- aggregate(sharpe ~ method, simres, mean)
+oracle <- mean(tapply(simres$oracle, simres$rep, function(v) v[1]))
+eff$loss <- oracle - eff$sharpe
+eff$risk_ratio <- (oracle / eff$sharpe)^2
+eff$werr <- 2 * (1 - eff$sharpe / oracle)
+eff <- eff[order(-eff$sharpe), ]
+knitr::kable(eff[, c("method", "sharpe", "loss", "risk_ratio", "werr")],
+             digits = 3, row.names = FALSE,
+             col.names = c("method", "Sharpe", "Sharpe loss", "risk ratio",
+                           "weight error"),
+             caption = paste0("Positions evaluated at the population moments, ",
+                              "20 repetitions. The oracle attains a Sharpe ratio of ",
+                              round(oracle, 2), "; the last three columns are exact ",
+                              "transformations of the Sharpe column."))
+```
+
+The three efficiency measures are rescalings of the Sharpe ratio, and they are shown
+together because each has its own readership. With $w^\star$ the tangency direction of
+the population moments and $\hat\theta(\hat w)=(\mu^\top\hat w)^2/(\hat w^\top\Sigma\hat w)$
+the squared Sharpe ratio of an estimate, the risk ratio is
+$\theta^\star/\hat\theta(\hat w)=(\mathrm{SR}^\star/\mathrm{SR})^2$, the Sharpe loss is
+$\sqrt{\theta^\star}-\sqrt{\hat\theta(\hat w)}$, and the weight error between the two
+positions after scaling both to unit risk is
+$\|\hat w-w^\star\|_\Sigma^2=2\,(1-\mathrm{SR}/\mathrm{SR}^\star)$. The risk ratio is
+above one for every method by construction, because the oracle maximises the quantity on
+which all of them are scored.
+
+Averaging keeps 84% of the oracle, and the risk ratio of 1.41 states the same fact from
+the other end: its position carries 41% more population variance per unit of expected
+excess return than the portfolio built from the true moments. The plug-in tangency
+portfolio keeps 71% (risk ratio 1.98) and the two diversified benchmarks keep 10 and 12
+per cent (risk ratios of 101 and 64). The ordering repeats the Sharpe column, as it must,
+but the units make the distance legible: a factor of 1.4 from the oracle is a short
+distance in a problem where the plug-in optimiser is a factor of two away and equal
+weights are a factor of a hundred away.
+
+Read as a sampling statement, the table is the honest summary of what 240 months buy. The
+best construction recovers 0.84 of the oracle's Sharpe ratio, which is 0.70 of its
+squared ratio, and the plug-in optimiser 0.50. Neither is close to one and neither is
+close to zero: the estimators are informative and they are nowhere near the ceiling,
+which is exactly what a Sharpe ratio quoted on its own hides. The weight-error column
+states the same distance in the metric of the position rather than of its performance,
+which is the comparison one wants when the object of interest is the portfolio and not
+the number attached to it.
+
+The estimator that feeds the method carries its own inefficiency. The response constant
+of the candidate library is $r_c=(1+\theta_u)/\sqrt{\theta_u}$, where $\theta_u$ is the
+residual squared Sharpe ratio, whose population value is known in this design.
+
+```{r sim-theta}
+theta_check <- t(sapply(1:20, function(i) {
+  d <- sim_panel(480, seed = 1000 + i, alpha_sig = 0.021)
+  fit <- tlma_weights(d$R[1:240, ], d$F[1:240, ], m = 20L, B = 4L, G = 2L,
+                      rule = "mv", nlambda = 2L, nfold = 2L, seed = i)
+  c(truth = d$theta_u_true, estimate = fit$theta_u, factor = fit$theta_f)
+}))
+rc <- function(theta) (1 + theta) / sqrt(theta)
+theta_f_true <- 0.002^2 / 0.0443^2
+theta_tab <- data.frame(
+  quantity = c("theta_u", "theta_f", "r_c"),
+  population = c(mean(theta_check[, "truth"]), theta_f_true,
+                 rc(mean(theta_check[, "truth"]))),
+  estimate = c(mean(theta_check[, "estimate"]), mean(theta_check[, "factor"]),
+               mean(rc(theta_check[, "estimate"])))
+)
+theta_fmt <- function(x) {
+  vapply(x, function(v) formatC(v, format = "f", digits = if (v < 0.01) 5 else 3),
+         character(1))
+}
+theta_tab[, -1] <- lapply(theta_tab[, -1], theta_fmt)
+knitr::kable(theta_tab, row.names = FALSE,
+             caption = "Residual squared Sharpe ratio, factor squared Sharpe ratio and the implied response constant: population values against the plug-in estimates of a 240-month window, 20 repetitions.")
+```
+
+The plug-in is biased up, not down. The estimate is 2.35 against a population value of
+1.80, a 31% inflation, and with the unshrunk sample covariance it is 4.0, so the
+Ledoit-Wolf estimate damps the inflation by roughly a factor of two without removing it.
+The direction is the classical one for a quadratic form in an estimated precision
+matrix: with $N=100$ series and $\tau=240$ months the inverse is computed in a space
+where the mean vector has only twenty non-zero directions, and the noise in the other
+eighty enters the statistic through the inversion. With $N/\tau=0.42$ the effect is large
+enough to be a feature of the window rather than a theoretical curiosity.
+
+How far the bias propagates into the method is a separate question, and the answer is:
+less than the bias suggests. The response constant moves from 2.09 to 2.19. It enters the
+lasso only as the scale of a constant response vector, so a proportional error in $r_c$
+moves the cross-validated penalty along a fixed path instead of changing the path
+itself, and every candidate is rescaled to unit risk before it reaches the aggregation.
+The factor layer is more exposed, because $c_f=\sqrt{\theta_f/(\theta_f+\theta_u)}$ is a
+ratio of two estimates whose biases differ: $\hat\theta_f$ is computed from the mean of a
+single factor series and is inflated more than $\hat\theta_u$, most of its 0.0045 being
+sampling variance rather than premium. The coefficient on the factor leg therefore comes
+out at 0.044 where the population values give 0.034. A method that turns a 31% error in a
+nuisance parameter into a one-percentage-point change in the coefficient on the factor
+leg is robust to that parameter, and the table is there to show how robust rather than to
+claim that the estimate is good. The estimator is poor and the construction is insensitive
+to it, which is a reason for the stability of the method rather than an excuse for the
+estimator.
+
 ### Where the advantage lives
 
 The comparison above is one point in the design space. The relevant sensitivity is
-the strength of the cross-sectional signal, because averaging candidates can only
-help if the candidates individually contain signal.
+the strength of the cross-sectional signal, because the whole construction rests on the
+candidates individually containing signal.
 
 ```{r sim-snr}
 grid <- expand.grid(alpha = c(0.014, 0.021, 0.028), rep = 1:10)
@@ -366,19 +483,23 @@ knitr::kable(snr_wide, digits = 3, row.names = FALSE,
              caption = "Population Sharpe ratio as the size of the cross-sectional intercept changes (10 repetitions per cell).")
 ```
 
-The table reads as a transition rather than as a fixed ordering. At the weakest
-signal the minimum-variance portfolio leads, the averaging estimators are in the
-middle, and the plug-in mean-variance portfolio is last by a wide margin: when the
-population tangency portfolio is barely distinguishable from equal weights, there is
-little for an optimiser to estimate and a great deal for it to get wrong. Triple the
-intercept and the ordering turns over. The Sharpe ratio of the averaging estimators
-rises from 0.41 to 1.11, roughly tripling, against 0.36 to 0.57 for equal weights
-and 0.09 to 0.30 for the plug-in mean-variance portfolio, so by the strongest signal
-the averaging estimators lead the field with twice the Sharpe ratio of equal weights
-and the plug-in optimisers are still far behind. The direction of the effect is what
-the construction predicts; the magnitudes say that the advantage of averaging is a
-high-signal phenomenon, not something that appears in any panel regardless of how
-much signal it contains.
+The table reads as a level shift rather than as a change of order. Doubling the
+intercept from 1.4% to 2.8% roughly doubles every Sharpe ratio in it, as it should: the
+population squared Sharpe ratio is quadratic in the intercept, so the ratio itself is
+linear in it. The ranking does not move. The averaging estimators lead at all three
+levels, the two-layer estimators sit one to two per cent behind them, MAXSER is 0.14 to
+0.34 behind, and the plug-in tangency portfolio stays between 0.4 and 0.6 behind, which
+is the cost of estimating a hundred means and a hundred-by-hundred covariance matrix
+rather than a signal effect. The two diversified benchmarks gain with the signal as well
+but never come close, for the dilution reason given above: their Sharpe ratio is driven
+by the average intercept of the whole universe, not by the twenty assets that have one.
+
+Two things follow for the comparison with the manuscript. The first is that the
+second-layer effect favours plain averaging at every signal strength in this grid, so its
+sign is a property of the design rather than an artefact of one intercept. The second is
+that the advantage over the existing implementations comes from the candidate
+construction rather than from the aggregation, and that it survives a doubling of the
+signal.
 
 ## A rolling backtest on the Dow Jones panel
 

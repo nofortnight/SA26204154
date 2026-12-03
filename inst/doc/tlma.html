@@ -325,21 +325,21 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <tbody>
 <tr class="odd">
 <td align="right">20</td>
-<td align="right">7.5</td>
+<td align="right">7.0</td>
 <td align="right">1.0</td>
-<td align="right">7.500</td>
+<td align="right">7.000</td>
 </tr>
 <tr class="even">
 <td align="right">50</td>
-<td align="right">25.0</td>
-<td align="right">2.0</td>
-<td align="right">12.500</td>
+<td align="right">20.0</td>
+<td align="right">2.5</td>
+<td align="right">8.000</td>
 </tr>
 <tr class="odd">
 <td align="right">100</td>
-<td align="right">56.5</td>
-<td align="right">5.5</td>
-<td align="right">10.273</td>
+<td align="right">48.5</td>
+<td align="right">4.5</td>
+<td align="right">10.778</td>
 </tr>
 </tbody>
 </table>
@@ -358,14 +358,15 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>  S <span class="ot">&lt;-</span> sd_e<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> ((<span class="dv">1</span> <span class="sc">-</span> rho) <span class="sc">*</span> <span class="fu">diag</span>(N) <span class="sc">+</span> rho <span class="sc">*</span> <span class="fu">matrix</span>(<span class="dv">1</span>, N, N))</span>
 <span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>  f <span class="ot">&lt;-</span> stats<span class="sc">::</span><span class="fu">rnorm</span>(T, mu_f, sd_f)</span>
 <span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>  E <span class="ot">&lt;-</span> <span class="fu">matrix</span>(stats<span class="sc">::</span><span class="fu">rnorm</span>(T <span class="sc">*</span> N), T, N) <span class="sc">%*%</span> <span class="fu">chol</span>(S)</span>
-<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>  R <span class="ot">&lt;-</span> alpha <span class="sc">+</span> <span class="fu">outer</span>(f, beta) <span class="sc">+</span> E</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>  R <span class="ot">&lt;-</span> <span class="fu">sweep</span>(<span class="fu">outer</span>(f, beta), 2L, alpha, <span class="st">&quot;+&quot;</span>) <span class="sc">+</span> E</span>
 <span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">colnames</span>(R) <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">&quot;A&quot;</span>, <span class="fu">seq_len</span>(N))</span>
 <span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>  Fm <span class="ot">&lt;-</span> <span class="fu">matrix</span>(f, T, <span class="dv">1</span>, <span class="at">dimnames =</span> <span class="fu">list</span>(<span class="cn">NULL</span>, <span class="st">&quot;MKT&quot;</span>))</span>
 <span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>  mu <span class="ot">&lt;-</span> <span class="fu">c</span>(alpha <span class="sc">+</span> mu_f <span class="sc">*</span> beta, mu_f)</span>
 <span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a>  Sig <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">cbind</span>(sd_f<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> <span class="fu">tcrossprod</span>(beta) <span class="sc">+</span> S, sd_f<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> beta),</span>
 <span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a>               <span class="fu">c</span>(sd_f<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> beta, sd_f<span class="sc">^</span><span class="dv">2</span>))</span>
-<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">R =</span> R, <span class="at">F =</span> Fm, <span class="at">mu =</span> mu, <span class="at">Sigma =</span> Sig)</span>
-<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">R =</span> R, <span class="at">F =</span> Fm, <span class="at">mu =</span> mu, <span class="at">Sigma =</span> Sig,</span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>       <span class="at">theta_u_true =</span> <span class="fu">as.numeric</span>(<span class="fu">crossprod</span>(alpha, <span class="fu">solve</span>(S, alpha))))</span>
+<span id="cb27-19"><a href="#cb27-19" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
 <p>The second-moment parameters are the ones measured on <code>djia30</code>: residual volatility 6.55% per month, average residual correlation 0.034, factor volatility 4.43%. The cross-sectional intercept is the design knob: one fifth of the universe carries a 2.1% monthly alpha, and the factor premium is set to 0.2% per month. The next subsection scans the intercept, because the size of the cross-sectional signal is what decides whether estimation error matters at all.</p>
 <p>The moments of the simulated panel are close to the sample ones, which is the sense in which the design is calibrated rather than arbitrary.</p>
 <div class="sourceCode" id="cb28"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>sim <span class="ot">&lt;-</span> <span class="fu">sim_panel</span>(<span class="dv">480</span>, <span class="at">seed =</span> <span class="dv">1</span>)</span>
@@ -395,7 +396,7 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <tr class="odd">
 <td align="left">asset_sd</td>
 <td align="right">8.161</td>
-<td align="right">8.043</td>
+<td align="right">8.008</td>
 </tr>
 <tr class="even">
 <td align="left">factor_sd</td>
@@ -405,12 +406,12 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <tr class="odd">
 <td align="left">resid_sd</td>
 <td align="right">6.551</td>
-<td align="right">6.627</td>
+<td align="right">6.575</td>
 </tr>
 <tr class="even">
 <td align="left">resid_cor</td>
 <td align="right">0.034</td>
-<td align="right">0.038</td>
+<td align="right">0.035</td>
 </tr>
 </tbody>
 </table>
@@ -427,23 +428,24 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rownames</span>(W) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
 <span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>  mp <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">crossprod</span>(d<span class="sc">$</span>mu, W))</span>
 <span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>  vp <span class="ot">&lt;-</span> <span class="fu">colSums</span>(W <span class="sc">*</span> (d<span class="sc">$</span>Sigma <span class="sc">%*%</span> W))</span>
-<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">method =</span> <span class="fu">colnames</span>(W), <span class="at">sharpe =</span> <span class="fu">sqrt</span>(<span class="dv">12</span>) <span class="sc">*</span> mp <span class="sc">/</span> <span class="fu">sqrt</span>(vp),</span>
-<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>             <span class="at">risk =</span> <span class="dv">100</span> <span class="sc">*</span> <span class="fu">sqrt</span>(vp), <span class="at">rep =</span> i)</span>
-<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>methods <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;tlma_mv&quot;</span>, <span class="st">&quot;tlma_sr&quot;</span>, <span class="st">&quot;tlma_ew&quot;</span>, <span class="st">&quot;avg&quot;</span>, <span class="st">&quot;maxser&quot;</span>, <span class="st">&quot;mv&quot;</span>, <span class="st">&quot;gmv&quot;</span>, <span class="st">&quot;ew&quot;</span>)</span>
-<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>simres <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">20</span>, run_rep, <span class="at">methods =</span> methods))</span>
-<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a>agg <span class="ot">&lt;-</span> <span class="cf">function</span>(x) {</span>
-<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a>  s <span class="ot">&lt;-</span> <span class="fu">aggregate</span>(<span class="fu">cbind</span>(sharpe, risk) <span class="sc">~</span> method, x, mean)</span>
-<span id="cb29-21"><a href="#cb29-21" aria-hidden="true" tabindex="-1"></a>  se <span class="ot">&lt;-</span> <span class="fu">aggregate</span>(sharpe <span class="sc">~</span> method, x, <span class="cf">function</span>(v) <span class="fu">sd</span>(v) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(v)))</span>
-<span id="cb29-22"><a href="#cb29-22" aria-hidden="true" tabindex="-1"></a>  s<span class="sc">$</span>se <span class="ot">&lt;-</span> se<span class="sc">$</span>sharpe</span>
-<span id="cb29-23"><a href="#cb29-23" aria-hidden="true" tabindex="-1"></a>  s[<span class="fu">order</span>(<span class="sc">-</span>s<span class="sc">$</span>sharpe), ]</span>
-<span id="cb29-24"><a href="#cb29-24" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb29-25"><a href="#cb29-25" aria-hidden="true" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">agg</span>(simres)</span>
-<span id="cb29-26"><a href="#cb29-26" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(tab, <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
-<span id="cb29-27"><a href="#cb29-27" aria-hidden="true" tabindex="-1"></a>             <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">&quot;method&quot;</span>, <span class="st">&quot;Sharpe (annualised)&quot;</span>, <span class="st">&quot;risk (%/month)&quot;</span>, <span class="st">&quot;s.e.&quot;</span>),</span>
-<span id="cb29-28"><a href="#cb29-28" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Population Sharpe ratio and risk over 20 repetitions, 4% monthly risk target.&quot;</span>)</span></code></pre></div>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>  theta_star <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">crossprod</span>(d<span class="sc">$</span>mu, <span class="fu">solve</span>(d<span class="sc">$</span>Sigma, d<span class="sc">$</span>mu)))</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">method =</span> <span class="fu">colnames</span>(W), <span class="at">sharpe =</span> <span class="fu">sqrt</span>(<span class="dv">12</span>) <span class="sc">*</span> mp <span class="sc">/</span> <span class="fu">sqrt</span>(vp),</span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>             <span class="at">risk =</span> <span class="dv">100</span> <span class="sc">*</span> <span class="fu">sqrt</span>(vp), <span class="at">oracle =</span> <span class="fu">sqrt</span>(<span class="dv">12</span> <span class="sc">*</span> theta_star), <span class="at">rep =</span> i)</span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>methods <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;tlma_mv&quot;</span>, <span class="st">&quot;tlma_sr&quot;</span>, <span class="st">&quot;tlma_ew&quot;</span>, <span class="st">&quot;avg&quot;</span>, <span class="st">&quot;maxser&quot;</span>, <span class="st">&quot;mv&quot;</span>, <span class="st">&quot;gmv&quot;</span>, <span class="st">&quot;ew&quot;</span>)</span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>simres <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">20</span>, run_rep, <span class="at">methods =</span> methods))</span>
+<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a>agg <span class="ot">&lt;-</span> <span class="cf">function</span>(x) {</span>
+<span id="cb29-21"><a href="#cb29-21" aria-hidden="true" tabindex="-1"></a>  s <span class="ot">&lt;-</span> <span class="fu">aggregate</span>(<span class="fu">cbind</span>(sharpe, risk) <span class="sc">~</span> method, x, mean)</span>
+<span id="cb29-22"><a href="#cb29-22" aria-hidden="true" tabindex="-1"></a>  se <span class="ot">&lt;-</span> <span class="fu">aggregate</span>(sharpe <span class="sc">~</span> method, x, <span class="cf">function</span>(v) <span class="fu">sd</span>(v) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(v)))</span>
+<span id="cb29-23"><a href="#cb29-23" aria-hidden="true" tabindex="-1"></a>  s<span class="sc">$</span>se <span class="ot">&lt;-</span> se<span class="sc">$</span>sharpe</span>
+<span id="cb29-24"><a href="#cb29-24" aria-hidden="true" tabindex="-1"></a>  s[<span class="fu">order</span>(<span class="sc">-</span>s<span class="sc">$</span>sharpe), ]</span>
+<span id="cb29-25"><a href="#cb29-25" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb29-26"><a href="#cb29-26" aria-hidden="true" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">agg</span>(simres)</span>
+<span id="cb29-27"><a href="#cb29-27" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(tab, <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb29-28"><a href="#cb29-28" aria-hidden="true" tabindex="-1"></a>             <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">&quot;method&quot;</span>, <span class="st">&quot;Sharpe (annualised)&quot;</span>, <span class="st">&quot;risk (%/month)&quot;</span>, <span class="st">&quot;s.e.&quot;</span>),</span>
+<span id="cb29-29"><a href="#cb29-29" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Population Sharpe ratio and risk over 20 repetitions, 4% monthly risk target.&quot;</span>)</span></code></pre></div>
 <table>
 <caption>Population Sharpe ratio and risk over 20 repetitions, 4% monthly risk target.</caption>
 <thead>
@@ -457,79 +459,223 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <tbody>
 <tr class="odd">
 <td align="left">avg</td>
-<td align="right">0.755</td>
-<td align="right">3.136</td>
-<td align="right">0.059</td>
+<td align="right">3.913</td>
+<td align="right">3.454</td>
+<td align="right">0.025</td>
 </tr>
 <tr class="even">
 <td align="left">tlma_ew</td>
-<td align="right">0.719</td>
-<td align="right">3.250</td>
-<td align="right">0.058</td>
+<td align="right">3.869</td>
+<td align="right">3.547</td>
+<td align="right">0.023</td>
 </tr>
 <tr class="odd">
 <td align="left">tlma_sr</td>
-<td align="right">0.718</td>
-<td align="right">3.253</td>
-<td align="right">0.058</td>
+<td align="right">3.867</td>
+<td align="right">3.550</td>
+<td align="right">0.023</td>
 </tr>
 <tr class="even">
 <td align="left">tlma_mv</td>
-<td align="right">0.705</td>
-<td align="right">3.309</td>
-<td align="right">0.061</td>
+<td align="right">3.860</td>
+<td align="right">3.606</td>
+<td align="right">0.024</td>
 </tr>
 <tr class="odd">
-<td align="left">gmv</td>
-<td align="right">0.564</td>
-<td align="right">6.248</td>
-<td align="right">0.069</td>
-</tr>
-<tr class="even">
 <td align="left">maxser</td>
-<td align="right">0.531</td>
-<td align="right">4.135</td>
-<td align="right">0.070</td>
-</tr>
-<tr class="odd">
-<td align="left">ew</td>
-<td align="right">0.463</td>
-<td align="right">4.113</td>
-<td align="right">0.001</td>
+<td align="right">3.643</td>
+<td align="right">4.206</td>
+<td align="right">0.038</td>
 </tr>
 <tr class="even">
 <td align="left">mv</td>
-<td align="right">0.086</td>
-<td align="right">6.222</td>
-<td align="right">0.071</td>
+<td align="right">3.304</td>
+<td align="right">6.225</td>
+<td align="right">0.042</td>
+</tr>
+<tr class="odd">
+<td align="left">gmv</td>
+<td align="right">0.580</td>
+<td align="right">6.250</td>
+<td align="right">0.068</td>
+</tr>
+<tr class="even">
+<td align="left">ew</td>
+<td align="right">0.463</td>
+<td align="right">4.122</td>
+<td align="right">0.001</td>
 </tr>
 </tbody>
 </table>
-<p>The averaging estimators return between 0.70 and 0.76 in Sharpe ratio, three to eight standard errors above MAXSER, and far above the plug-in mean-variance portfolio. The comparison that would embarrass a careless reading is the risk column: the plug-in minimum-variance and mean-variance portfolios realise 6.2% of monthly risk against a 4% target, because the sample covariance of a concentrated long-short position understates the population risk by more than half. They are therefore not being judged at the same risk as the rest, which is why their Sharpe ratios are reported next to their realised risk rather than on their own. The averaging estimators do not suffer from this: their candidates are standardised to unit risk, the aggregation is a non-negative combination, and the final scaling is applied to a diversified direction, so the realised risk lands within a quarter of a percentage point of the target.</p>
+<p>The averaging estimators return between 3.86 and 3.91 in Sharpe ratio, 83 to 84 per cent of the 4.65 that the population moments allow, against 3.64 for MAXSER and 3.30 for the plug-in mean-variance portfolio. The two diversified benchmarks are far behind, at 0.58 for the minimum-variance portfolio and 0.46 for equal weights, and the design explains why: eighty of the hundred assets carry no intercept, so a portfolio spread evenly over the universe dilutes the few profitable directions instead of tracking them. That is a property of a sparse signal, and it is the one respect in which this design is kinder to the averaging estimators than the real panel is, where equal weights turned out to be the strongest single method.</p>
+<p>The comparison that would embarrass a careless reading is the risk column: the plug-in minimum-variance and mean-variance portfolios realise 6.2% of monthly risk against a 4% target, because the sample covariance of a concentrated long-short position understates the population risk by more than half. They are therefore not being judged at the same risk as the rest, which is why their Sharpe ratios are reported next to their realised risk rather than on their own. The averaging estimators do not suffer from this: their candidates are standardised to unit risk, the aggregation is a non-negative combination, and the final scaling is applied to a diversified direction, so the realised risk lands within 0.6 percentage points of the target.</p>
 <p><code>avg</code> is the ablation that isolates the contribution of the two-layer structure: it uses the same candidate library but averages all 400 candidates with equal weights, without groups and without an outer layer. It is better than the two-layer estimator here, and the paired difference is stable across repetitions:</p>
 <div class="sourceCode" id="cb30"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>wide <span class="ot">&lt;-</span> <span class="fu">reshape</span>(simres[, <span class="fu">c</span>(<span class="st">&quot;method&quot;</span>, <span class="st">&quot;sharpe&quot;</span>, <span class="st">&quot;rep&quot;</span>)], <span class="at">idvar =</span> <span class="st">&quot;rep&quot;</span>,</span>
 <span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>                <span class="at">timevar =</span> <span class="st">&quot;method&quot;</span>, <span class="at">direction =</span> <span class="st">&quot;wide&quot;</span>)</span>
 <span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> wide<span class="sc">$</span>sharpe.avg <span class="sc">-</span> wide<span class="sc">$</span>sharpe.tlma_mv</span>
 <span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">difference =</span> <span class="fu">mean</span>(d), <span class="at">se =</span> <span class="fu">sd</span>(d) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(d)))</span></code></pre></div>
 <pre><code>## difference         se 
-## 0.05042062 0.01526489</code></pre>
-<p>Read the sign of that number correctly. Plain averaging wins by 0.05 in Sharpe ratio, about three standard errors of the paired difference, so at this signal strength the group structure does not pay for itself: the truncated tangency rule spends estimation error on the group returns and buys back less than it spends. Nearly all of the improvement over MAXSER and the plug-in optimisers comes from <em>how the candidates are built</em> (small subpools, unit-risk lasso fits), not from the layer that aggregates them. The manuscript reports the opposite sign for that layer, but the margin there is a few thousandths of the Q statistic, an order of magnitude below the difference measured here. The two results agree that the second layer is a second-order correction and disagree on its sign, which is what one should expect of an effect that small when it is re-estimated on a different design.</p>
+## 0.05351411 0.01068374</code></pre>
+<p>Read the sign of that number correctly. Plain averaging wins by 0.05 in Sharpe ratio, five standard errors of the paired difference, so at this signal strength the group structure does not pay for itself: the truncated tangency rule spends estimation error on the group returns and buys back less than it spends. Nearly all of the improvement over MAXSER and the plug-in optimisers comes from <em>how the candidates are built</em> (small subpools, unit-risk lasso fits), not from the layer that aggregates them. The manuscript reports the opposite sign for that layer, but the margin there is a few thousandths of the Q statistic, an order of magnitude below the difference measured here. The two results agree that the second layer is a second-order correction and disagree on its sign, which is what one should expect of an effect that small when it is re-estimated on a different design.</p>
+<div id="statistical-efficiency-against-a-known-oracle" class="section level3">
+<h3>Statistical efficiency against a known oracle</h3>
+<p>Because the design knows its own moments, the positions can be scored against the portfolio that the moments imply, which is what statistical efficiency means in this problem. The best attainable annualised Sharpe ratio is <span class="math inline">\(\sqrt{12\,\theta^\star}\)</span> with <span class="math inline">\(\theta^\star=\mu^\top\Sigma^{-1}\mu\)</span>, so every estimate can be expressed as a fraction of an attainable ceiling rather than as a number on its own.</p>
+<div class="sourceCode" id="cb32"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>eff <span class="ot">&lt;-</span> <span class="fu">aggregate</span>(sharpe <span class="sc">~</span> method, simres, mean)</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>oracle <span class="ot">&lt;-</span> <span class="fu">mean</span>(<span class="fu">tapply</span>(simres<span class="sc">$</span>oracle, simres<span class="sc">$</span>rep, <span class="cf">function</span>(v) v[<span class="dv">1</span>]))</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>eff<span class="sc">$</span>loss <span class="ot">&lt;-</span> oracle <span class="sc">-</span> eff<span class="sc">$</span>sharpe</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>eff<span class="sc">$</span>risk_ratio <span class="ot">&lt;-</span> (oracle <span class="sc">/</span> eff<span class="sc">$</span>sharpe)<span class="sc">^</span><span class="dv">2</span></span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>eff<span class="sc">$</span>werr <span class="ot">&lt;-</span> <span class="dv">2</span> <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">-</span> eff<span class="sc">$</span>sharpe <span class="sc">/</span> oracle)</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>eff <span class="ot">&lt;-</span> eff[<span class="fu">order</span>(<span class="sc">-</span>eff<span class="sc">$</span>sharpe), ]</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(eff[, <span class="fu">c</span>(<span class="st">&quot;method&quot;</span>, <span class="st">&quot;sharpe&quot;</span>, <span class="st">&quot;loss&quot;</span>, <span class="st">&quot;risk_ratio&quot;</span>, <span class="st">&quot;werr&quot;</span>)],</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>             <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>             <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">&quot;method&quot;</span>, <span class="st">&quot;Sharpe&quot;</span>, <span class="st">&quot;Sharpe loss&quot;</span>, <span class="st">&quot;risk ratio&quot;</span>,</span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a>                           <span class="st">&quot;weight error&quot;</span>),</span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="fu">paste0</span>(<span class="st">&quot;Positions evaluated at the population moments, &quot;</span>,</span>
+<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a>                              <span class="st">&quot;20 repetitions. The oracle attains a Sharpe ratio of &quot;</span>,</span>
+<span id="cb32-13"><a href="#cb32-13" aria-hidden="true" tabindex="-1"></a>                              <span class="fu">round</span>(oracle, <span class="dv">2</span>), <span class="st">&quot;; the last three columns are exact &quot;</span>,</span>
+<span id="cb32-14"><a href="#cb32-14" aria-hidden="true" tabindex="-1"></a>                              <span class="st">&quot;transformations of the Sharpe column.&quot;</span>))</span></code></pre></div>
+<table>
+<caption>Positions evaluated at the population moments, 20 repetitions. The oracle attains a Sharpe ratio of 4.65; the last three columns are exact transformations of the Sharpe column.</caption>
+<thead>
+<tr class="header">
+<th align="left">method</th>
+<th align="right">Sharpe</th>
+<th align="right">Sharpe loss</th>
+<th align="right">risk ratio</th>
+<th align="right">weight error</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">avg</td>
+<td align="right">3.913</td>
+<td align="right">0.733</td>
+<td align="right">1.410</td>
+<td align="right">0.316</td>
+</tr>
+<tr class="even">
+<td align="left">tlma_ew</td>
+<td align="right">3.869</td>
+<td align="right">0.777</td>
+<td align="right">1.442</td>
+<td align="right">0.335</td>
+</tr>
+<tr class="odd">
+<td align="left">tlma_sr</td>
+<td align="right">3.867</td>
+<td align="right">0.779</td>
+<td align="right">1.443</td>
+<td align="right">0.335</td>
+</tr>
+<tr class="even">
+<td align="left">tlma_mv</td>
+<td align="right">3.860</td>
+<td align="right">0.786</td>
+<td align="right">1.449</td>
+<td align="right">0.339</td>
+</tr>
+<tr class="odd">
+<td align="left">maxser</td>
+<td align="right">3.643</td>
+<td align="right">1.003</td>
+<td align="right">1.626</td>
+<td align="right">0.432</td>
+</tr>
+<tr class="even">
+<td align="left">mv</td>
+<td align="right">3.304</td>
+<td align="right">1.342</td>
+<td align="right">1.977</td>
+<td align="right">0.578</td>
+</tr>
+<tr class="odd">
+<td align="left">gmv</td>
+<td align="right">0.580</td>
+<td align="right">4.066</td>
+<td align="right">64.132</td>
+<td align="right">1.750</td>
+</tr>
+<tr class="even">
+<td align="left">ew</td>
+<td align="right">0.463</td>
+<td align="right">4.183</td>
+<td align="right">100.849</td>
+<td align="right">1.801</td>
+</tr>
+</tbody>
+</table>
+<p>The three efficiency measures are rescalings of the Sharpe ratio, and they are shown together because each has its own readership. With <span class="math inline">\(w^\star\)</span> the tangency direction of the population moments and <span class="math inline">\(\hat\theta(\hat w)=(\mu^\top\hat w)^2/(\hat w^\top\Sigma\hat w)\)</span> the squared Sharpe ratio of an estimate, the risk ratio is <span class="math inline">\(\theta^\star/\hat\theta(\hat w)=(\mathrm{SR}^\star/\mathrm{SR})^2\)</span>, the Sharpe loss is <span class="math inline">\(\sqrt{\theta^\star}-\sqrt{\hat\theta(\hat w)}\)</span>, and the weight error between the two positions after scaling both to unit risk is <span class="math inline">\(\|\hat w-w^\star\|_\Sigma^2=2\,(1-\mathrm{SR}/\mathrm{SR}^\star)\)</span>. The risk ratio is above one for every method by construction, because the oracle maximises the quantity on which all of them are scored.</p>
+<p>Averaging keeps 84% of the oracle, and the risk ratio of 1.41 states the same fact from the other end: its position carries 41% more population variance per unit of expected excess return than the portfolio built from the true moments. The plug-in tangency portfolio keeps 71% (risk ratio 1.98) and the two diversified benchmarks keep 10 and 12 per cent (risk ratios of 101 and 64). The ordering repeats the Sharpe column, as it must, but the units make the distance legible: a factor of 1.4 from the oracle is a short distance in a problem where the plug-in optimiser is a factor of two away and equal weights are a factor of a hundred away.</p>
+<p>Read as a sampling statement, the table is the honest summary of what 240 months buy. The best construction recovers 0.84 of the oracle’s Sharpe ratio, which is 0.70 of its squared ratio, and the plug-in optimiser 0.50. Neither is close to one and neither is close to zero: the estimators are informative and they are nowhere near the ceiling, which is exactly what a Sharpe ratio quoted on its own hides. The weight-error column states the same distance in the metric of the position rather than of its performance, which is the comparison one wants when the object of interest is the portfolio and not the number attached to it.</p>
+<p>The estimator that feeds the method carries its own inefficiency. The response constant of the candidate library is <span class="math inline">\(r_c=(1+\theta_u)/\sqrt{\theta_u}\)</span>, where <span class="math inline">\(\theta_u\)</span> is the residual squared Sharpe ratio, whose population value is known in this design.</p>
+<div class="sourceCode" id="cb33"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>theta_check <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">sapply</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">20</span>, <span class="cf">function</span>(i) {</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>  d <span class="ot">&lt;-</span> <span class="fu">sim_panel</span>(<span class="dv">480</span>, <span class="at">seed =</span> <span class="dv">1000</span> <span class="sc">+</span> i, <span class="at">alpha_sig =</span> <span class="fl">0.021</span>)</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">tlma_weights</span>(d<span class="sc">$</span>R[<span class="dv">1</span><span class="sc">:</span><span class="dv">240</span>, ], d<span class="sc">$</span>F[<span class="dv">1</span><span class="sc">:</span><span class="dv">240</span>, ], <span class="at">m =</span> 20L, <span class="at">B =</span> 4L, <span class="at">G =</span> 2L,</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>                      <span class="at">rule =</span> <span class="st">&quot;mv&quot;</span>, <span class="at">nlambda =</span> 2L, <span class="at">nfold =</span> 2L, <span class="at">seed =</span> i)</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">truth =</span> d<span class="sc">$</span>theta_u_true, <span class="at">estimate =</span> fit<span class="sc">$</span>theta_u, <span class="at">factor =</span> fit<span class="sc">$</span>theta_f)</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>}))</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>rc <span class="ot">&lt;-</span> <span class="cf">function</span>(theta) (<span class="dv">1</span> <span class="sc">+</span> theta) <span class="sc">/</span> <span class="fu">sqrt</span>(theta)</span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>theta_f_true <span class="ot">&lt;-</span> <span class="fl">0.002</span><span class="sc">^</span><span class="dv">2</span> <span class="sc">/</span> <span class="fl">0.0443</span><span class="sc">^</span><span class="dv">2</span></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>theta_tab <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">quantity =</span> <span class="fu">c</span>(<span class="st">&quot;theta_u&quot;</span>, <span class="st">&quot;theta_f&quot;</span>, <span class="st">&quot;r_c&quot;</span>),</span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">population =</span> <span class="fu">c</span>(<span class="fu">mean</span>(theta_check[, <span class="st">&quot;truth&quot;</span>]), theta_f_true,</span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a>                 <span class="fu">rc</span>(<span class="fu">mean</span>(theta_check[, <span class="st">&quot;truth&quot;</span>]))),</span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">estimate =</span> <span class="fu">c</span>(<span class="fu">mean</span>(theta_check[, <span class="st">&quot;estimate&quot;</span>]), <span class="fu">mean</span>(theta_check[, <span class="st">&quot;factor&quot;</span>]),</span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a>               <span class="fu">mean</span>(<span class="fu">rc</span>(theta_check[, <span class="st">&quot;estimate&quot;</span>])))</span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>theta_fmt <span class="ot">&lt;-</span> <span class="cf">function</span>(x) {</span>
+<span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">vapply</span>(x, <span class="cf">function</span>(v) <span class="fu">formatC</span>(v, <span class="at">format =</span> <span class="st">&quot;f&quot;</span>, <span class="at">digits =</span> <span class="cf">if</span> (v <span class="sc">&lt;</span> <span class="fl">0.01</span>) <span class="dv">5</span> <span class="cf">else</span> <span class="dv">3</span>),</span>
+<span id="cb33-18"><a href="#cb33-18" aria-hidden="true" tabindex="-1"></a>         <span class="fu">character</span>(<span class="dv">1</span>))</span>
+<span id="cb33-19"><a href="#cb33-19" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb33-20"><a href="#cb33-20" aria-hidden="true" tabindex="-1"></a>theta_tab[, <span class="sc">-</span><span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">lapply</span>(theta_tab[, <span class="sc">-</span><span class="dv">1</span>], theta_fmt)</span>
+<span id="cb33-21"><a href="#cb33-21" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(theta_tab, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb33-22"><a href="#cb33-22" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Residual squared Sharpe ratio, factor squared Sharpe ratio and the implied response constant: population values against the plug-in estimates of a 240-month window, 20 repetitions.&quot;</span>)</span></code></pre></div>
+<table>
+<caption>Residual squared Sharpe ratio, factor squared Sharpe ratio and the implied response constant: population values against the plug-in estimates of a 240-month window, 20 repetitions.</caption>
+<thead>
+<tr class="header">
+<th align="left">quantity</th>
+<th align="left">population</th>
+<th align="left">estimate</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">theta_u</td>
+<td align="left">1.797</td>
+<td align="left">2.352</td>
+</tr>
+<tr class="even">
+<td align="left">theta_f</td>
+<td align="left">0.00204</td>
+<td align="left">0.00451</td>
+</tr>
+<tr class="odd">
+<td align="left">r_c</td>
+<td align="left">2.086</td>
+<td align="left">2.186</td>
+</tr>
+</tbody>
+</table>
+<p>The plug-in is biased up, not down. The estimate is 2.35 against a population value of 1.80, a 31% inflation, and with the unshrunk sample covariance it is 4.0, so the Ledoit-Wolf estimate damps the inflation by roughly a factor of two without removing it. The direction is the classical one for a quadratic form in an estimated precision matrix: with <span class="math inline">\(N=100\)</span> series and <span class="math inline">\(\tau=240\)</span> months the inverse is computed in a space where the mean vector has only twenty non-zero directions, and the noise in the other eighty enters the statistic through the inversion. With <span class="math inline">\(N/\tau=0.42\)</span> the effect is large enough to be a feature of the window rather than a theoretical curiosity.</p>
+<p>How far the bias propagates into the method is a separate question, and the answer is: less than the bias suggests. The response constant moves from 2.09 to 2.19. It enters the lasso only as the scale of a constant response vector, so a proportional error in <span class="math inline">\(r_c\)</span> moves the cross-validated penalty along a fixed path instead of changing the path itself, and every candidate is rescaled to unit risk before it reaches the aggregation. The factor layer is more exposed, because <span class="math inline">\(c_f=\sqrt{\theta_f/(\theta_f+\theta_u)}\)</span> is a ratio of two estimates whose biases differ: <span class="math inline">\(\hat\theta_f\)</span> is computed from the mean of a single factor series and is inflated more than <span class="math inline">\(\hat\theta_u\)</span>, most of its 0.0045 being sampling variance rather than premium. The coefficient on the factor leg therefore comes out at 0.044 where the population values give 0.034. A method that turns a 31% error in a nuisance parameter into a one-percentage-point change in the coefficient on the factor leg is robust to that parameter, and the table is there to show how robust rather than to claim that the estimate is good. The estimator is poor and the construction is insensitive to it, which is a reason for the stability of the method rather than an excuse for the estimator.</p>
+</div>
 <div id="where-the-advantage-lives" class="section level3">
 <h3>Where the advantage lives</h3>
-<p>The comparison above is one point in the design space. The relevant sensitivity is the strength of the cross-sectional signal, because averaging candidates can only help if the candidates individually contain signal.</p>
-<div class="sourceCode" id="cb32"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>grid <span class="ot">&lt;-</span> <span class="fu">expand.grid</span>(<span class="at">alpha =</span> <span class="fu">c</span>(<span class="fl">0.014</span>, <span class="fl">0.021</span>, <span class="fl">0.028</span>), <span class="at">rep =</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">10</span>)</span>
-<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>snr <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(grid)), <span class="cf">function</span>(k) {</span>
-<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>  r <span class="ot">&lt;-</span> <span class="fu">run_rep</span>(grid<span class="sc">$</span>rep[k], <span class="at">alpha_sig =</span> grid<span class="sc">$</span>alpha[k], <span class="at">methods =</span> methods)</span>
-<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>  r<span class="sc">$</span>alpha <span class="ot">&lt;-</span> grid<span class="sc">$</span>alpha[k]</span>
-<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>  r</span>
-<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>}))</span>
-<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>snr_tab <span class="ot">&lt;-</span> <span class="fu">aggregate</span>(sharpe <span class="sc">~</span> method <span class="sc">+</span> alpha, snr, mean)</span>
-<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>snr_wide <span class="ot">&lt;-</span> <span class="fu">reshape</span>(snr_tab, <span class="at">idvar =</span> <span class="st">&quot;method&quot;</span>, <span class="at">timevar =</span> <span class="st">&quot;alpha&quot;</span>,</span>
-<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>                    <span class="at">direction =</span> <span class="st">&quot;wide&quot;</span>)</span>
-<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(snr_wide) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;method&quot;</span>, <span class="fu">paste0</span>(<span class="st">&quot;alpha=&quot;</span>, <span class="fu">c</span>(<span class="fl">0.014</span>, <span class="fl">0.021</span>, <span class="fl">0.028</span>)))</span>
-<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a>snr_wide <span class="ot">&lt;-</span> snr_wide[<span class="fu">order</span>(<span class="sc">-</span>snr_wide[[<span class="dv">4</span>]]), ]</span>
-<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(snr_wide, <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
-<span id="cb32-13"><a href="#cb32-13" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Population Sharpe ratio as the size of the cross-sectional intercept changes (10 repetitions per cell).&quot;</span>)</span></code></pre></div>
+<p>The comparison above is one point in the design space. The relevant sensitivity is the strength of the cross-sectional signal, because the whole construction rests on the candidates individually containing signal.</p>
+<div class="sourceCode" id="cb34"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>grid <span class="ot">&lt;-</span> <span class="fu">expand.grid</span>(<span class="at">alpha =</span> <span class="fu">c</span>(<span class="fl">0.014</span>, <span class="fl">0.021</span>, <span class="fl">0.028</span>), <span class="at">rep =</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">10</span>)</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>snr <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(grid)), <span class="cf">function</span>(k) {</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>  r <span class="ot">&lt;-</span> <span class="fu">run_rep</span>(grid<span class="sc">$</span>rep[k], <span class="at">alpha_sig =</span> grid<span class="sc">$</span>alpha[k], <span class="at">methods =</span> methods)</span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>  r<span class="sc">$</span>alpha <span class="ot">&lt;-</span> grid<span class="sc">$</span>alpha[k]</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>  r</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>}))</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>snr_tab <span class="ot">&lt;-</span> <span class="fu">aggregate</span>(sharpe <span class="sc">~</span> method <span class="sc">+</span> alpha, snr, mean)</span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>snr_wide <span class="ot">&lt;-</span> <span class="fu">reshape</span>(snr_tab, <span class="at">idvar =</span> <span class="st">&quot;method&quot;</span>, <span class="at">timevar =</span> <span class="st">&quot;alpha&quot;</span>,</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>                    <span class="at">direction =</span> <span class="st">&quot;wide&quot;</span>)</span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(snr_wide) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;method&quot;</span>, <span class="fu">paste0</span>(<span class="st">&quot;alpha=&quot;</span>, <span class="fu">c</span>(<span class="fl">0.014</span>, <span class="fl">0.021</span>, <span class="fl">0.028</span>)))</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>snr_wide <span class="ot">&lt;-</span> snr_wide[<span class="fu">order</span>(<span class="sc">-</span>snr_wide[[<span class="dv">4</span>]]), ]</span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(snr_wide, <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Population Sharpe ratio as the size of the cross-sectional intercept changes (10 repetitions per cell).&quot;</span>)</span></code></pre></div>
 <table>
 <caption>Population Sharpe ratio as the size of the cross-sectional intercept changes (10 repetitions per cell).</caption>
 <thead>
@@ -543,65 +689,66 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <tbody>
 <tr class="odd">
 <td align="left">avg</td>
-<td align="right">0.413</td>
-<td align="right">0.757</td>
-<td align="right">1.105</td>
+<td align="right">2.424</td>
+<td align="right">3.911</td>
+<td align="right">5.215</td>
 </tr>
 <tr class="even">
 <td align="left">tlma_ew</td>
-<td align="right">0.389</td>
-<td align="right">0.729</td>
-<td align="right">1.072</td>
+<td align="right">2.390</td>
+<td align="right">3.862</td>
+<td align="right">5.152</td>
 </tr>
 <tr class="odd">
-<td align="left">tlma_sr</td>
-<td align="right">0.387</td>
-<td align="right">0.727</td>
-<td align="right">1.071</td>
+<td align="left">tlma_mv</td>
+<td align="right">2.375</td>
+<td align="right">3.852</td>
+<td align="right">5.152</td>
 </tr>
 <tr class="even">
-<td align="left">tlma_mv</td>
-<td align="right">0.365</td>
-<td align="right">0.704</td>
-<td align="right">1.046</td>
+<td align="left">tlma_sr</td>
+<td align="right">2.389</td>
+<td align="right">3.860</td>
+<td align="right">5.150</td>
+</tr>
+<tr class="odd">
+<td align="left">maxser</td>
+<td align="right">2.239</td>
+<td align="right">3.638</td>
+<td align="right">4.815</td>
+</tr>
+<tr class="even">
+<td align="left">mv</td>
+<td align="right">1.941</td>
+<td align="right">3.284</td>
+<td align="right">4.618</td>
 </tr>
 <tr class="odd">
 <td align="left">gmv</td>
-<td align="right">0.523</td>
-<td align="right">0.746</td>
-<td align="right">0.962</td>
+<td align="right">0.527</td>
+<td align="right">0.761</td>
+<td align="right">0.994</td>
 </tr>
 <tr class="even">
-<td align="left">maxser</td>
-<td align="right">0.246</td>
-<td align="right">0.473</td>
-<td align="right">0.742</td>
-</tr>
-<tr class="odd">
 <td align="left">ew</td>
 <td align="right">0.357</td>
 <td align="right">0.461</td>
 <td align="right">0.565</td>
 </tr>
-<tr class="even">
-<td align="left">mv</td>
-<td align="right">0.092</td>
-<td align="right">0.181</td>
-<td align="right">0.299</td>
-</tr>
 </tbody>
 </table>
-<p>The table reads as a transition rather than as a fixed ordering. At the weakest signal the minimum-variance portfolio leads, the averaging estimators are in the middle, and the plug-in mean-variance portfolio is last by a wide margin: when the population tangency portfolio is barely distinguishable from equal weights, there is little for an optimiser to estimate and a great deal for it to get wrong. Triple the intercept and the ordering turns over. The Sharpe ratio of the averaging estimators rises from 0.41 to 1.11, roughly tripling, against 0.36 to 0.57 for equal weights and 0.09 to 0.30 for the plug-in mean-variance portfolio, so by the strongest signal the averaging estimators lead the field with twice the Sharpe ratio of equal weights and the plug-in optimisers are still far behind. The direction of the effect is what the construction predicts; the magnitudes say that the advantage of averaging is a high-signal phenomenon, not something that appears in any panel regardless of how much signal it contains.</p>
+<p>The table reads as a level shift rather than as a change of order. Doubling the intercept from 1.4% to 2.8% roughly doubles every Sharpe ratio in it, as it should: the population squared Sharpe ratio is quadratic in the intercept, so the ratio itself is linear in it. The ranking does not move. The averaging estimators lead at all three levels, the two-layer estimators sit one to two per cent behind them, MAXSER is 0.14 to 0.34 behind, and the plug-in tangency portfolio stays between 0.4 and 0.6 behind, which is the cost of estimating a hundred means and a hundred-by-hundred covariance matrix rather than a signal effect. The two diversified benchmarks gain with the signal as well but never come close, for the dilution reason given above: their Sharpe ratio is driven by the average intercept of the whole universe, not by the twenty assets that have one.</p>
+<p>Two things follow for the comparison with the manuscript. The first is that the second-layer effect favours plain averaging at every signal strength in this grid, so its sign is a property of the design rather than an artefact of one intercept. The second is that the advantage over the existing implementations comes from the candidate construction rather than from the aggregation, and that it survives a doubling of the signal.</p>
 </div>
 </div>
 <div id="a-rolling-backtest-on-the-dow-jones-panel" class="section level2">
 <h2>A rolling backtest on the Dow Jones panel</h2>
 <p>The simulated design has a known answer. The real panel does not, so the last exercise re-estimates every method every month on a 60-month window and records the out-of-sample return of the following month. Costs are ignored, positions are scaled to a 5% monthly risk target, and the subpool size is 20 of the 31 assets, as in the manuscript’s empirical section.</p>
-<div class="sourceCode" id="cb33"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>bt <span class="ot">&lt;-</span> <span class="fu">tlma_backtest</span>(R, F, <span class="at">window =</span> 60L, <span class="at">methods =</span> methods,</span>
-<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>                    <span class="at">m =</span> 20L, <span class="at">B =</span> 400L, <span class="at">G =</span> 40L, <span class="at">risk_target =</span> <span class="fl">0.05</span>,</span>
-<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>                    <span class="at">nlambda =</span> 20L, <span class="at">nfold =</span> 4L, <span class="at">seed =</span> <span class="dv">42</span>)</span>
-<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(bt<span class="sc">$</span>stats, <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
-<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Out-of-sample performance, 1977-2016, monthly rebalancing, 5% risk target.&quot;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb35"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>bt <span class="ot">&lt;-</span> <span class="fu">tlma_backtest</span>(R, F, <span class="at">window =</span> 60L, <span class="at">methods =</span> methods,</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>                    <span class="at">m =</span> 20L, <span class="at">B =</span> 400L, <span class="at">G =</span> 40L, <span class="at">risk_target =</span> <span class="fl">0.05</span>,</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>                    <span class="at">nlambda =</span> 20L, <span class="at">nfold =</span> 4L, <span class="at">seed =</span> <span class="dv">42</span>)</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(bt<span class="sc">$</span>stats, <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Out-of-sample performance, 1977-2016, monthly rebalancing, 5% risk target.&quot;</span>)</span></code></pre></div>
 <table>
 <caption>Out-of-sample performance, 1977-2016, monthly rebalancing, 5% risk target.</caption>
 <thead>
@@ -681,14 +828,14 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb34"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>cols <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;black&quot;</span>, <span class="st">&quot;steelblue&quot;</span>, <span class="st">&quot;darkgreen&quot;</span>, <span class="st">&quot;firebrick&quot;</span>, <span class="st">&quot;grey40&quot;</span>,</span>
-<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>          <span class="st">&quot;orange&quot;</span>, <span class="st">&quot;purple&quot;</span>, <span class="st">&quot;brown&quot;</span>)</span>
-<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>dts <span class="ot">&lt;-</span> <span class="fu">as.Date</span>(<span class="fu">paste0</span>(<span class="fu">rownames</span>(bt<span class="sc">$</span>wealth), <span class="st">&quot;-01&quot;</span>))</span>
-<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>w <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">rep</span>(<span class="dv">1</span>, <span class="fu">ncol</span>(bt<span class="sc">$</span>wealth)), bt<span class="sc">$</span>wealth)</span>
-<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a><span class="fu">matplot</span>(<span class="fu">c</span>(dts[<span class="dv">1</span>] <span class="sc">-</span> <span class="dv">31</span>, dts), w, <span class="at">type =</span> <span class="st">&quot;l&quot;</span>, <span class="at">lty =</span> <span class="dv">1</span>, <span class="at">log =</span> <span class="st">&quot;y&quot;</span>,</span>
-<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>        <span class="at">xlab =</span> <span class="st">&quot;&quot;</span>, <span class="at">ylab =</span> <span class="st">&quot;growth of one unit&quot;</span>, <span class="at">col =</span> cols)</span>
-<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">&quot;topleft&quot;</span>, <span class="at">legend =</span> <span class="fu">colnames</span>(w), <span class="at">col =</span> cols, <span class="at">lty =</span> <span class="dv">1</span>, <span class="at">bty =</span> <span class="st">&quot;n&quot;</span>,</span>
-<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>       <span class="at">cex =</span> <span class="fl">0.8</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb36"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>cols <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;black&quot;</span>, <span class="st">&quot;steelblue&quot;</span>, <span class="st">&quot;darkgreen&quot;</span>, <span class="st">&quot;firebrick&quot;</span>, <span class="st">&quot;grey40&quot;</span>,</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>          <span class="st">&quot;orange&quot;</span>, <span class="st">&quot;purple&quot;</span>, <span class="st">&quot;brown&quot;</span>)</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>dts <span class="ot">&lt;-</span> <span class="fu">as.Date</span>(<span class="fu">paste0</span>(<span class="fu">rownames</span>(bt<span class="sc">$</span>wealth), <span class="st">&quot;-01&quot;</span>))</span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>w <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">rep</span>(<span class="dv">1</span>, <span class="fu">ncol</span>(bt<span class="sc">$</span>wealth)), bt<span class="sc">$</span>wealth)</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a><span class="fu">matplot</span>(<span class="fu">c</span>(dts[<span class="dv">1</span>] <span class="sc">-</span> <span class="dv">31</span>, dts), w, <span class="at">type =</span> <span class="st">&quot;l&quot;</span>, <span class="at">lty =</span> <span class="dv">1</span>, <span class="at">log =</span> <span class="st">&quot;y&quot;</span>,</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>        <span class="at">xlab =</span> <span class="st">&quot;&quot;</span>, <span class="at">ylab =</span> <span class="st">&quot;growth of one unit&quot;</span>, <span class="at">col =</span> cols)</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">&quot;topleft&quot;</span>, <span class="at">legend =</span> <span class="fu">colnames</span>(w), <span class="at">col =</span> cols, <span class="at">lty =</span> <span class="dv">1</span>, <span class="at">bty =</span> <span class="st">&quot;n&quot;</span>,</span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>       <span class="at">cex =</span> <span class="fl">0.8</span>)</span></code></pre></div>
 <p><img src="data:image/png;base64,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" alt style="display: block; margin: auto;" /></p>
 <p>The picture is the standard one for this literature, and it is worth reading the table without dressing it up. The two methods that are never rescaled, equal weights and the minimum-variance portfolio, come out on top with Sharpe ratios of 0.60 and 0.57, but they do so by running 6.2% and 7.2% of monthly risk against a 5% target, so part of their advantage is a leverage effect: they hold full equity beta in a sample where equities were rewarded. Among the methods that do respect the risk target the ordering is the one the simulation produced: the single-layer average leads at 0.443, the three TLMA rules follow at 0.425 to 0.426, MAXSER reaches 0.392, and the plug-in mean-variance portfolio is last at 0.232 while realising 7.9% of risk. TLMA’s realised risk of 4.5% is within half a percentage point of the target, and its turnover of 0.63 per month, against 0.84 for the plug-in portfolio and 0.42 for the minimum-variance portfolio, is not what separates the methods here: transaction costs are set to zero in this run, so turnover is reported for information rather than charged.</p>
 <p>Two caveats belong with the table. The panel is a current-constituent series, so the portfolios that hold the index inherit survivorship bias that the rebalancing estimators do not, which biases the comparison in favour of <code>ew</code> and <code>gmv</code>. And 420 monthly observations are not enough to resolve differences of a few hundredths: the standard error of an annualised Sharpe ratio estimated from 35 years of monthly data is about 0.17, so only the gap between the top and the bottom of the table is distinguishable from zero. The simulated design above is the part of the comparison that can be read as a statement about estimation error rather than about this particular history.</p>
