@@ -6,8 +6,8 @@
 #' Solves the penalised least-squares problem
 #' \deqn{\min_{\beta} \frac{1}{2T}\|y - X\beta\|_2^2 + \lambda\|\beta\|_1}
 #' along a decreasing sequence of penalties, using cyclic coordinate descent
-#' with warm starts. It is the computational kernel of [tlma_weights()] and
-#' the C++ counterpart of [lasso_path_r()].
+#' with warm starts. It is the computational kernel of \code{\link{tlma_weights}()} and
+#' the C++ counterpart of \code{\link{lasso_path_r}()}.
 #'
 #' @param X Numeric design matrix of dimension \eqn{T \times p}.
 #' @param y Numeric response vector of length \eqn{T}.
@@ -19,7 +19,7 @@
 #'   in one sweep. The sweep is stopped when the change falls below it.
 #'
 #' @return A numeric matrix with \eqn{p} rows and one column per entry of
-#'   `lambdas`, holding the coefficient vector at each penalty.
+#'   \code{lambdas}, holding the coefficient vector at each penalty.
 #'
 #' @examples
 #' set.seed(1)
@@ -28,7 +28,7 @@
 #' fit <- lasso_path_cpp(X, y, c(0.2, 0.1, 0.05))
 #' round(fit, 3)
 #'
-#' @seealso [lasso_path_r()], [tlma_weights()]
+#' @seealso \code{\link{lasso_path_r}()}, \code{\link{tlma_weights}()}
 #' @export
 lasso_path_cpp <- function(X, y, lambdas, max_iter = 1000L, tol = 1e-7) {
     .Call(`_SA26204154_lasso_path_cpp`, X, y, lambdas, max_iter, tol)
@@ -37,7 +37,7 @@ lasso_path_cpp <- function(X, y, lambdas, max_iter = 1000L, tol = 1e-7) {
 #' Lasso fit at a single penalty (C++ implementation)
 #'
 #' Small wrapper around the coordinate-descent solver used by
-#' [tlma_weights()] and [tlma_backtest()] when the penalty is fixed and only
+#' \code{\link{tlma_weights}()} and \code{\link{tlma_backtest}()} when the penalty is fixed and only
 #' one solution is needed.
 #'
 #' @param X Numeric design matrix of dimension \eqn{T \times p}.
@@ -57,7 +57,7 @@ lasso_fit_cpp <- function(X, y, lambda, max_iter = 1000L, tol = 1e-7) {
 #'
 #' Returns \eqn{\max_j |x_j^\top y| / T}, the smallest penalty that shrinks
 #' every coordinate-descent coefficient to zero. It is used to build the
-#' penalty grid in [tlma_weights()].
+#' penalty grid in \code{\link{tlma_weights}()}.
 #'
 #' @param X Numeric design matrix of dimension \eqn{T \times p}.
 #' @param y Numeric response vector of length \eqn{T}.

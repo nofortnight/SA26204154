@@ -464,7 +464,7 @@ MASS_ginv <- function(A) {
 #'   in one sweep.
 #'
 #' @return A numeric matrix with \eqn{p} rows and one column per entry of
-#'   `lambdas`, holding the coefficient vector at each penalty.
+#'   \code{lambdas}, holding the coefficient vector at each penalty.
 #'
 #' @examples
 #' set.seed(1)

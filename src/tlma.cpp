@@ -103,7 +103,7 @@ static double lambda_max(const NumericMatrix& X, const NumericVector& y) {
 //'   in one sweep. The sweep is stopped when the change falls below it.
 //'
 //' @return A numeric matrix with \eqn{p} rows and one column per entry of
-//'   `lambdas`, holding the coefficient vector at each penalty.
+//'   \code{lambdas}, holding the coefficient vector at each penalty.
 //'
 //' @examples
 //' set.seed(1)

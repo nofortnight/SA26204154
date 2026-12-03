@@ -22,6 +22,6 @@ A numeric vector of length \eqn{p} with the fitted coefficients.
 }
 \description{
 Small wrapper around the coordinate-descent solver used by
-[tlma_weights()] and [tlma_backtest()] when the penalty is fixed and only
+\code{\link{tlma_weights}()} and \code{\link{tlma_backtest}()} when the penalty is fixed and only
 one solution is needed.
 }

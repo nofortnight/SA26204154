@@ -17,5 +17,5 @@ A single non-negative number.
 \description{
 Returns \eqn{\max_j |x_j^\top y| / T}, the smallest penalty that shrinks
 every coordinate-descent coefficient to zero. It is used to build the
-penalty grid in [tlma_weights()].
+penalty grid in \code{\link{tlma_weights}()}.
 }

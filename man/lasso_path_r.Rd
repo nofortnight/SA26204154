@@ -21,7 +21,7 @@ in one sweep.}
 }
 \value{
 A numeric matrix with \eqn{p} rows and one column per entry of
-  `lambdas`, holding the coefficient vector at each penalty.
+  \code{lambdas}, holding the coefficient vector at each penalty.
 }
 \description{
 Pure R implementation of the penalised least-squares solver

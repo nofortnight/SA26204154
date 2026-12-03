@@ -22,14 +22,14 @@ in one sweep. The sweep is stopped when the change falls below it.}
 }
 \value{
 A numeric matrix with \eqn{p} rows and one column per entry of
-  `lambdas`, holding the coefficient vector at each penalty.
+  \code{lambdas}, holding the coefficient vector at each penalty.
 }
 \description{
 Solves the penalised least-squares problem
 \deqn{\min_{\beta} \frac{1}{2T}\|y - X\beta\|_2^2 + \lambda\|\beta\|_1}
 along a decreasing sequence of penalties, using cyclic coordinate descent
-with warm starts. It is the computational kernel of [tlma_weights()] and
-the C++ counterpart of [lasso_path_r()].
+with warm starts. It is the computational kernel of \code{\link{tlma_weights}()} and
+the C++ counterpart of \code{\link{lasso_path_r}()}.
 }
 \examples{
 set.seed(1)
@@ -40,5 +40,5 @@ round(fit, 3)
 
 }
 \seealso{
-[lasso_path_r()], [tlma_weights()]
+\code{\link{lasso_path_r}()}, \code{\link{tlma_weights}()}
 }
