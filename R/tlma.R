@@ -8,8 +8,8 @@
 #' across groups. The lasso kernel is written in C++ and exported through
 #' Rcpp; a pure R implementation of the same solver is provided for
 #' comparison. A rolling backtest function compares TLMA with classical
-#' benchmarks on the same return panel, and the package ships a monthly panel
-#' of Dow Jones constituents for illustration.
+#' benchmarks on the same return panel, and the package ships two monthly
+#' panels for illustration: Dow Jones constituents and Fama-French portfolios.
 #'
 #' @name SA26204154-package
 #' @aliases SA26204154
@@ -45,6 +45,40 @@
 #' data(djia30)
 #' dim(djia30$R)
 #' round(100 * colMeans(djia30$R)[1:5], 2)
+NULL
+
+#' Fama-French 10x10 size and book-to-market portfolios
+#'
+#' A balanced panel of monthly value-weighted returns for the hundred
+#' portfolios formed on market equity and book-to-market, together with the
+#' three Fama-French factors. The panel starts in January 1963, where the
+#' hundred portfolios begin, and keeps the 94 portfolios whose record has no
+#' missing month; the six dropped portfolios are the ones the data library
+#' marks as unavailable in at least one month. It is the wide-cross-section
+#' counterpart to \code{\link{djia30}}: 94 portfolios instead of 31, and 765
+#' months instead of 480.
+#'
+#' @format A list with four components.
+#' \describe{
+#'   \item{R}{A 765 by 94 numeric matrix of monthly returns in decimal units
+#'     (0.01 is one percent). Row names are months in \code{"YYYY-MM"} form,
+#'     column names are the portfolio labels of the data library.}
+#'   \item{F}{A 765 by 3 numeric matrix of Fama-French factor returns in
+#'     decimal units, with columns \code{"MKT"}, \code{"SMB"} and
+#'     \code{"HML"}.}
+#'   \item{assets}{A character vector with the 94 column names of \code{R}.}
+#'   \item{dates}{A character vector with the 765 month labels of \code{R}.}
+#' }
+#'
+#' @source Kenneth R. French Data Library,
+#'   \url{https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html}:
+#'   the \emph{100 Portfolios: 10x10} value-weighted returns and the
+#'   \emph{Fama-French 3 Factors} file.
+#' @name ff100
+#' @examples
+#' data(ff100)
+#' dim(ff100$R)
+#' round(100 * colMeans(ff100$R)[1:5], 2)
 NULL
 
 # ---------------------------------------------------------------------------
@@ -313,36 +347,84 @@ MASS_ginv <- function(A) {
        risk = sqrt(as.numeric(crossprod(all, inp$Sig_all %*% all))))
 }
 
+# Kan and Zhou (2007) two-fund portfolio: a shrunk combination of the
+# tangency direction and the minimum-variance direction, both computed on the
+# shrinkage covariance. The coefficients are the ones in the paper for a
+# risk-aversion coefficient gamma, capped where the reference implementation
+# caps them.
+.kz_weights <- function(mu, Sigma, n_obs, gamma = 3) {
+  p <- length(mu)
+  ones <- rep(1, p)
+  ridge <- diag(1e-10, p)
+  Sinv1 <- tryCatch(as.numeric(solve(Sigma + ridge, ones)),
+                    error = function(e) as.numeric(MASS_ginv(Sigma) %*% ones))
+  Sinvmu <- tryCatch(as.numeric(solve(Sigma + ridge, mu)),
+                     error = function(e) as.numeric(MASS_ginv(Sigma) %*% mu))
+  A <- sum(ones * Sinv1)
+  B <- sum(ones * Sinvmu)
+  if (!is.finite(A) || abs(A) < 1e-12) return(rep(1 / p, p))
+  w_g <- Sinv1 / A
+  if (!is.finite(B) || abs(B) < 1e-12) return(w_g)
+  w_t <- Sinvmu / B
+  theta2 <- min(sum(mu * Sinvmu), 10)
+  psi2 <- max(theta2 - B^2 / A, 0)
+  shrink <- max((n_obs - p - 2) / max(n_obs - 2, 1), 0)
+  denom <- psi2 + p / n_obs
+  c1 <- shrink * (B / A) * (psi2 / denom) / gamma
+  c2 <- shrink * (p / A) / (denom * (1 + theta2)) / gamma
+  c1[!is.finite(c1)] <- 0
+  c2[!is.finite(c2)] <- 0
+  w <- c1 * w_t + c2 * w_g
+  total <- sum(w)
+  if (abs(total) <= 1e-6) w <- w_g
+  else if (abs(total) < 0.1) w <- w / total
+  w
+}
+
 # Weights of a single stock-only benchmark at one rebalancing date.
+#
+# The "_p" variants use the sample covariance matrix, as in the classical
+# plug-in portfolio; the "_ls" variants use the same shrinkage estimate that
+# TLMA itself uses, so that the two sources of improvement can be told apart.
 .benchmark_weights <- function(inp, method, risk_target) {
   N <- ncol(inp$R)
+  mu <- colMeans(inp$R)
+  Sig_p <- stats::cov(inp$R)
+  Sig <- if (grepl("_p$", method)) Sig_p else inp$Sig_R
   w <- switch(method,
     ew = rep(1 / N, N),
-    mv = .mv_solve(colMeans(inp$R), inp$Sig_R),
-    gmv = .mv_solve(rep(1, N), inp$Sig_R),
+    mv_p = .mv_solve(mu, Sig_p),
+    mv_ls = .mv_solve(mu, inp$Sig_R),
+    gmv_p = .mv_solve(rep(1, N), Sig_p),
+    gmv_ls = .mv_solve(rep(1, N), inp$Sig_R),
+    kz = .kz_weights(mu, inp$Sig_R, nrow(inp$R)),
     stop("unknown benchmark method: ", method)
   )
-  w <- .scale_to_risk(w, inp$Sig_R, risk_target)
+  w <- .scale_to_risk(w, Sig, risk_target)
   list(weights = w, factor_weights = NULL,
-       risk = sqrt(as.numeric(crossprod(w, inp$Sig_R %*% w))))
+       risk = sqrt(as.numeric(crossprod(w, Sig %*% w))))
 }
 
 # Position for one method at one rebalancing date, sharing the candidates.
 .weights_one <- function(inp, method, m, B, G, risk_target, shrinkage, seed,
                          fam = NULL, lam = NULL) {
   N <- ncol(inp$R)
-  if (method %in% c("tlma_mv", "tlma_sr", "tlma_ew", "avg")) {
+  if (method %in% c("tlma_mv", "tlma_sr", "tlma_ew")) {
     rc <- .rc_from_theta(inp$theta_u)
     if (is.null(fam)) fam <- .tlma_family(inp$U, m, B, G, lam, rc, shrinkage, seed)
-    if (method == "avg") {
-      # single-layer benchmark: plain average of all candidate directions
-      v <- as.numeric(rowMeans(fam$V))
-      return(.portfolio_from_direction(v, inp, risk_target))
-    }
     cvec <- .outer_weights(fam$GR, switch(method, tlma_mv = "mv",
                                   tlma_sr = "mv_sr", tlma_ew = "mv_ew"))
     v <- as.numeric(fam$V %*% (fam$A %*% cvec))
     return(.portfolio_from_direction(v, inp, risk_target))
+  }
+  if (method == "factor") {
+    if (is.null(inp$Beta)) {
+      stop("the 'factor' benchmark needs a factor return matrix 'F'")
+    }
+    v <- .mv_solve(inp$mu_f, inp$Sig_f)
+    if (!is.null(risk_target)) v <- .scale_to_risk(v, inp$Sig_f, risk_target)
+    return(list(weights = rep(0, N), factor_weights = v,
+                risk = sqrt(as.numeric(crossprod(v, inp$Sig_f %*% v)))))
   }
   if (method == "maxser") {
     rc <- .rc_from_theta(inp$theta_u)
@@ -558,22 +640,30 @@ tlma_weights <- function(R, F = NULL, m = 10L, B = 100L, G = 10L,
 #' Re-estimates the portfolio weights every period on a rolling window of past
 #' returns and records the out-of-sample return of each method on the following
 #' period. The candidate library is generated once per rebalancing date and
-#' shared by the three TLMA rules and by the single-layer averaging benchmark,
-#' so that the comparison isolates the effect of the aggregation rule.
+#' shared by the three TLMA rules, so that the comparison isolates the effect
+#' of the aggregation rule; every benchmark is estimated from the same window
+#' and rescaled to the same risk target.
 #'
 #' @param R Numeric return matrix with \eqn{T} rows (periods) and \eqn{N}
 #'   columns (assets).
 #' @param F Optional factor return matrix with \eqn{T} rows, passed on to
 #'   [tlma_weights()]. When supplied, the TLMA and \code{"maxser"} positions
-#'   carry the factor layer and earn the factor returns as well, while the
-#'   remaining benchmarks stay stock-only.
+#'   carry the factor layer, the \code{"factor"} benchmark holds the
+#'   factors only, and the remaining benchmarks stay stock-only.
 #' @param window Number of past periods used for estimation at each date.
 #' @param methods Character vector of methods to evaluate. \code{"tlma_mv"},
-#'   \code{"tlma_sr"} and \code{"tlma_ew"} are the three TLMA rules,
-#'   \code{"avg"} is single-layer mean-variance averaging of the same
-#'   candidates, \code{"maxser"} is a single-pool constant-response lasso,
-#'   \code{"mv"} and \code{"gmv"} are the tangency and minimum-variance
-#'   portfolios, and \code{"ew"} is the equal-weight portfolio.
+#'   \code{"tlma_sr"} and \code{"tlma_ew"} are the three aggregation rules of
+#'   the two-layer estimator; \code{"maxser"} is the single-pool
+#'   constant-response lasso of the same family; \code{"mv_p"} and
+#'   \code{"mv_ls"} are the tangency portfolio built on the sample and on the
+#'   shrinkage covariance; \code{"gmv_p"} and \code{"gmv_ls"} are the two
+#'   minimum-variance portfolios; \code{"kz"} is the Kan and Zhou (2007)
+#'   two-fund portfolio; \code{"factor"} holds the factor tangency position
+#'   with no stock exposure; and \code{"ew"} is equal weight.
+#'   The two plug-in rules \code{"mv_p"} and \code{"gmv_p"}
+#'   invert the sample covariance and are only defined when
+#'   \code{window} exceeds the number of assets; when it does not,
+#'   they are dropped from the run with a warning.
 #' @param m Size of each random asset subpool.
 #' @param B Number of candidate portfolios.
 #' @param G Number of groups used in the outer layer.
@@ -613,8 +703,9 @@ tlma_weights <- function(R, F = NULL, m = 10L, B = 100L, G = 10L,
 #' @seealso [tlma_weights()]
 #' @export
 tlma_backtest <- function(R, F = NULL, window = 60L,
-                          methods = c("tlma_mv", "tlma_sr", "tlma_ew", "avg",
-                                      "maxser", "mv", "gmv", "ew"),
+                          methods = c("tlma_mv", "tlma_sr", "tlma_ew",
+                                      "maxser", "mv_p", "mv_ls", "gmv_p",
+                                      "gmv_ls", "kz", "factor", "ew"),
                           m = 10L, B = 100L, G = 10L, risk_target = 0.04,
                           lambda = NULL, lambda_rule = c("cv", "relative"),
                           relambda = 0.1, nlambda = 25L, nfold = 5L,
@@ -635,9 +726,17 @@ tlma_backtest <- function(R, F = NULL, window = 60L,
   window <- as.integer(window)
   if (window < 2L || window >= T) stop("'window' must be between 2 and T - 1")
   methods <- unique(methods)
-  known <- c("tlma_mv", "tlma_sr", "tlma_ew", "avg", "maxser", "mv", "gmv", "ew")
+  known <- c("tlma_mv", "tlma_sr", "tlma_ew", "maxser", "mv_p", "mv_ls",
+             "gmv_p", "gmv_ls", "kz", "factor", "ew")
   if (any(!methods %in% known)) {
     stop("unknown method(s): ", paste(setdiff(methods, known), collapse = ", "))
+  }
+  w_p <- methods %in% c("mv_p", "gmv_p")
+  if (any(w_p) && window < N) {
+    methods <- methods[!w_p]
+    warning("window (", window, ") is shorter than the number of assets (", N,
+            "): the sample covariance is singular, so 'mv_p' and 'gmv_p' are ",
+            "dropped from this run", call. = FALSE)
   }
 
   dates <- rownames(R)
@@ -654,8 +753,8 @@ tlma_backtest <- function(R, F = NULL, window = 60L,
   prev <- matrix(0, N, length(methods), dimnames = list(colnames(R), methods))
   prev_f <- matrix(0, K, length(methods))
   turn_mat <- matrix(0, length(eval_dates), length(methods))
-  need_family <- any(methods %in% c("tlma_mv", "tlma_sr", "tlma_ew", "avg"))
-  need_lasso <- any(methods %in% c("tlma_mv", "tlma_sr", "tlma_ew", "avg",
+  need_family <- any(methods %in% c("tlma_mv", "tlma_sr", "tlma_ew"))
+  need_lasso <- any(methods %in% c("tlma_mv", "tlma_sr", "tlma_ew",
                                    "maxser"))
 
   for (i in seq_along(eval_dates)) {

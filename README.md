@@ -23,6 +23,7 @@ installation; on Windows, Rtools matching the R version is sufficient.
 | `R/tlma.R` | the estimator, the rolling backtest, and the R baseline of the solver |
 | `src/tlma.cpp` | coordinate descent for the lasso path, registered through Rcpp |
 | `data/djia30.rda` | monthly Dow Jones panel and Fama-French factors, 1977-2016 |
+| `data/ff100.rda` | Fama-French 10x10 portfolios and factors, 1963-2026 |
 | `vignettes/tlma.Rmd` | the method, its API, the speed comparison and the empirical results |
 | `vignettes/homework.Rmd` | the eleven homework assignments, self-contained |
 
@@ -38,7 +39,8 @@ fit$weights
 fit$factor_weights
 
 bt <- tlma_backtest(djia30$R, djia30$F, window = 60,
-                    methods = c("tlma_mv", "maxser", "mv", "gmv", "ew"))
+                    methods = c("tlma_mv", "maxser", "mv_ls", "gmv_ls",
+                                "kz", "factor", "ew"))
 bt$stats
 
 # the compiled kernel against its R baseline
@@ -64,6 +66,12 @@ over January 1977 to December 2016, with returns in excess of the risk-free rate
 together with the three Fama-French factors. Constituents are the current index
 members, so the series is subject to survivorship bias; the vignette states where
 that matters for the comparison.
+
+`ff100` is the wide-cross-section counterpart: the Fama-French 10x10 portfolios
+formed on market equity and book-to-market, 94 of the hundred, over January 1963
+to September 2026, with the three factors. It is the panel on which the two-layer
+estimator is measured against the classical rules in the second half of the
+empirical section, and it is the panel closest to the one the manuscript uses.
 
 ## License
 

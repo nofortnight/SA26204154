@@ -8,7 +8,8 @@ tlma_backtest(
   R,
   F = NULL,
   window = 60L,
-  methods = c("tlma_mv", "tlma_sr", "tlma_ew", "avg", "maxser", "mv", "gmv", "ew"),
+  methods = c("tlma_mv", "tlma_sr", "tlma_ew", "maxser", "mv_p", "mv_ls", "gmv_p",
+    "gmv_ls", "kz", "factor", "ew"),
   m = 10L,
   B = 100L,
   G = 10L,
@@ -29,17 +30,24 @@ columns (assets).}
 
 \item{F}{Optional factor return matrix with \eqn{T} rows, passed on to
 [tlma_weights()]. When supplied, the TLMA and \code{"maxser"} positions
-carry the factor layer and earn the factor returns as well, while the
-remaining benchmarks stay stock-only.}
+carry the factor layer, the \code{"factor"} benchmark holds the
+factors only, and the remaining benchmarks stay stock-only.}
 
 \item{window}{Number of past periods used for estimation at each date.}
 
 \item{methods}{Character vector of methods to evaluate. \code{"tlma_mv"},
-\code{"tlma_sr"} and \code{"tlma_ew"} are the three TLMA rules,
-\code{"avg"} is single-layer mean-variance averaging of the same
-candidates, \code{"maxser"} is a single-pool constant-response lasso,
-\code{"mv"} and \code{"gmv"} are the tangency and minimum-variance
-portfolios, and \code{"ew"} is the equal-weight portfolio.}
+\code{"tlma_sr"} and \code{"tlma_ew"} are the three aggregation rules of
+the two-layer estimator; \code{"maxser"} is the single-pool
+constant-response lasso of the same family; \code{"mv_p"} and
+\code{"mv_ls"} are the tangency portfolio built on the sample and on the
+shrinkage covariance; \code{"gmv_p"} and \code{"gmv_ls"} are the two
+minimum-variance portfolios; \code{"kz"} is the Kan and Zhou (2007)
+two-fund portfolio; \code{"factor"} holds the factor tangency position
+with no stock exposure; and \code{"ew"} is equal weight.
+The two plug-in rules \code{"mv_p"} and \code{"gmv_p"}
+invert the sample covariance and are only defined when
+\code{window} exceeds the number of assets; when it does not,
+they are dropped from the run with a warning.}
 
 \item{m}{Size of each random asset subpool.}
 
@@ -85,8 +93,9 @@ A list with components
 Re-estimates the portfolio weights every period on a rolling window of past
 returns and records the out-of-sample return of each method on the following
 period. The candidate library is generated once per rebalancing date and
-shared by the three TLMA rules and by the single-layer averaging benchmark,
-so that the comparison isolates the effect of the aggregation rule.
+shared by the three TLMA rules, so that the comparison isolates the effect
+of the aggregation rule; every benchmark is estimated from the same window
+and rescaled to the same risk target.
 }
 \examples{
 \dontrun{

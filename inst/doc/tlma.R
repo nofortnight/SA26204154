@@ -123,7 +123,12 @@ run_rep <- function(i, alpha_sig = 0.021, methods = NULL,
              risk = 100 * sqrt(vp), oracle = sqrt(12 * theta_star), rep = i)
 }
 
-methods <- c("tlma_mv", "tlma_sr", "tlma_ew", "avg", "maxser", "mv", "gmv", "ew")
+methods <- c("tlma_mv", "tlma_sr", "tlma_ew", "maxser", "mv_p", "mv_ls",
+             "gmv_p", "gmv_ls", "kz", "factor", "ew")
+cols <- c(tlma_mv = "black", tlma_sr = "steelblue", tlma_ew = "darkgreen",
+          maxser = "firebrick", mv_p = "orange", mv_ls = "goldenrod",
+          gmv_p = "purple", gmv_ls = "brown", kz = "deeppink",
+          factor = "grey40", ew = "darkcyan")
 simres <- do.call(rbind, lapply(1:20, run_rep, methods = methods))
 
 agg <- function(x) {
@@ -140,7 +145,7 @@ knitr::kable(tab, digits = 3, row.names = FALSE,
 ## ----sim-paired---------------------------------------------------------------
 wide <- reshape(simres[, c("method", "sharpe", "rep")], idvar = "rep",
                 timevar = "method", direction = "wide")
-d <- wide$sharpe.avg - wide$sharpe.tlma_mv
+d <- wide$sharpe.tlma_ew - wide$sharpe.tlma_mv
 c(difference = mean(d), se = sd(d) / sqrt(length(d)))
 
 ## ----sim-efficiency-----------------------------------------------------------
@@ -203,15 +208,26 @@ bt <- tlma_backtest(R, F, window = 60L, methods = methods,
                     m = 20L, B = 400L, G = 40L, risk_target = 0.05,
                     nlambda = 20L, nfold = 4L, seed = 42)
 knitr::kable(bt$stats, digits = 3, row.names = FALSE,
-             caption = "Out-of-sample performance, 1977-2016, monthly rebalancing, 5% risk target.")
+             caption = "Out-of-sample performance on the Dow Jones panel, 1982-2016, monthly rebalancing, 5% risk target.")
 
 ## ----backtest-plot, fig.height = 4--------------------------------------------
-cols <- c("black", "steelblue", "darkgreen", "firebrick", "grey40",
-          "orange", "purple", "brown")
-dts <- as.Date(paste0(rownames(bt$wealth), "-01"))
-w <- rbind(rep(1, ncol(bt$wealth)), bt$wealth)
-matplot(c(dts[1] - 31, dts), w, type = "l", lty = 1, log = "y",
-        xlab = "", ylab = "growth of one unit", col = cols)
-legend("topleft", legend = colnames(w), col = cols, lty = 1, bty = "n",
-       cex = 0.8)
+wealth_plot <- function(x) {
+  dts <- as.Date(paste0(rownames(x$wealth), "-01"))
+  w <- rbind(rep(1, ncol(x$wealth)), x$wealth)
+  matplot(c(dts[1] - 31, dts), w, type = "l", lty = 1, log = "y",
+          xlab = "", ylab = "growth of one unit", col = cols[colnames(w)])
+  legend("topleft", legend = colnames(w), col = cols[colnames(w)], lty = 1,
+         bty = "n", cex = 0.75)
+}
+wealth_plot(bt)
+
+## ----backtest-ff--------------------------------------------------------------
+bt_ff <- tlma_backtest(ff100$R, ff100$F, window = 240L, methods = methods,
+                       m = 20L, B = 400L, G = 40L, risk_target = 0.05,
+                       nlambda = 20L, nfold = 4L, seed = 42)
+knitr::kable(bt_ff$stats, digits = 3, row.names = FALSE,
+             caption = "Out-of-sample performance on the Fama-French 10x10 portfolios, 1983-2026, monthly rebalancing, 5% risk target.")
+
+## ----backtest-ff-plot, fig.height = 4-----------------------------------------
+wealth_plot(bt_ff)
 

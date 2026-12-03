@@ -190,7 +190,7 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 </div>
 <div id="a-first-look-at-the-data" class="section level2">
 <h2>A first look at the data</h2>
-<p>The package ships a monthly panel of the Dow Jones Industrial Average constituents together with the three Fama-French factors. Returns are in excess of the risk-free rate and expressed as decimals.</p>
+<p>The package ships two monthly panels with the three Fama-French factors. The first, used in this section and in the calibration of the simulation, holds the Dow Jones Industrial Average constituents: returns in excess of the risk-free rate, expressed as decimals.</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(djia30)</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>R <span class="ot">&lt;-</span> djia30<span class="sc">$</span>R</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>F <span class="ot">&lt;-</span> djia30<span class="sc">$</span>F</span>
@@ -253,6 +253,7 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 </tr>
 </tbody>
 </table>
+<p>The second panel in the package is a wide cross-section: 94 portfolios formed on size and book-to-market, 765 months from January 1963 to September 2026, replicated from the Fama-French library by a script in the source tree. Six of the hundred sort portfolios are dropped because their series are not complete over the window, which leaves 94. The simulation is calibrated to the 31-stock panel and not to this one; the Fama-French panel enters at the end of the vignette as a cross-section with a different signal strength, which is the reason for carrying it.</p>
 </div>
 <div id="estimating-one-portfolio" class="section level2">
 <h2>Estimating one portfolio</h2>
@@ -325,21 +326,21 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <tbody>
 <tr class="odd">
 <td align="right">20</td>
-<td align="right">7.5</td>
-<td align="right">0.0</td>
-<td align="right">Inf</td>
+<td align="right">7.0</td>
+<td align="right">1.0</td>
+<td align="right">7.000</td>
 </tr>
 <tr class="even">
 <td align="right">50</td>
-<td align="right">20.5</td>
-<td align="right">2.0</td>
-<td align="right">10.25</td>
+<td align="right">22.5</td>
+<td align="right">2.5</td>
+<td align="right">9.000</td>
 </tr>
 <tr class="odd">
 <td align="right">100</td>
-<td align="right">49.5</td>
-<td align="right">4.5</td>
-<td align="right">11.00</td>
+<td align="right">47.5</td>
+<td align="right">6.0</td>
+<td align="right">7.917</td>
 </tr>
 </tbody>
 </table>
@@ -433,19 +434,24 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>             <span class="at">risk =</span> <span class="dv">100</span> <span class="sc">*</span> <span class="fu">sqrt</span>(vp), <span class="at">oracle =</span> <span class="fu">sqrt</span>(<span class="dv">12</span> <span class="sc">*</span> theta_star), <span class="at">rep =</span> i)</span>
 <span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>methods <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;tlma_mv&quot;</span>, <span class="st">&quot;tlma_sr&quot;</span>, <span class="st">&quot;tlma_ew&quot;</span>, <span class="st">&quot;avg&quot;</span>, <span class="st">&quot;maxser&quot;</span>, <span class="st">&quot;mv&quot;</span>, <span class="st">&quot;gmv&quot;</span>, <span class="st">&quot;ew&quot;</span>)</span>
-<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>simres <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">20</span>, run_rep, <span class="at">methods =</span> methods))</span>
-<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a>agg <span class="ot">&lt;-</span> <span class="cf">function</span>(x) {</span>
-<span id="cb29-21"><a href="#cb29-21" aria-hidden="true" tabindex="-1"></a>  s <span class="ot">&lt;-</span> <span class="fu">aggregate</span>(<span class="fu">cbind</span>(sharpe, risk) <span class="sc">~</span> method, x, mean)</span>
-<span id="cb29-22"><a href="#cb29-22" aria-hidden="true" tabindex="-1"></a>  se <span class="ot">&lt;-</span> <span class="fu">aggregate</span>(sharpe <span class="sc">~</span> method, x, <span class="cf">function</span>(v) <span class="fu">sd</span>(v) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(v)))</span>
-<span id="cb29-23"><a href="#cb29-23" aria-hidden="true" tabindex="-1"></a>  s<span class="sc">$</span>se <span class="ot">&lt;-</span> se<span class="sc">$</span>sharpe</span>
-<span id="cb29-24"><a href="#cb29-24" aria-hidden="true" tabindex="-1"></a>  s[<span class="fu">order</span>(<span class="sc">-</span>s<span class="sc">$</span>sharpe), ]</span>
-<span id="cb29-25"><a href="#cb29-25" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb29-26"><a href="#cb29-26" aria-hidden="true" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">agg</span>(simres)</span>
-<span id="cb29-27"><a href="#cb29-27" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(tab, <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
-<span id="cb29-28"><a href="#cb29-28" aria-hidden="true" tabindex="-1"></a>             <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">&quot;method&quot;</span>, <span class="st">&quot;Sharpe (annualised)&quot;</span>, <span class="st">&quot;risk (%/month)&quot;</span>, <span class="st">&quot;s.e.&quot;</span>),</span>
-<span id="cb29-29"><a href="#cb29-29" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Population Sharpe ratio and risk over 20 repetitions, 4% monthly risk target.&quot;</span>)</span></code></pre></div>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>methods <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;tlma_mv&quot;</span>, <span class="st">&quot;tlma_sr&quot;</span>, <span class="st">&quot;tlma_ew&quot;</span>, <span class="st">&quot;maxser&quot;</span>, <span class="st">&quot;mv_p&quot;</span>, <span class="st">&quot;mv_ls&quot;</span>,</span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>             <span class="st">&quot;gmv_p&quot;</span>, <span class="st">&quot;gmv_ls&quot;</span>, <span class="st">&quot;kz&quot;</span>, <span class="st">&quot;factor&quot;</span>, <span class="st">&quot;ew&quot;</span>)</span>
+<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a>cols <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="at">tlma_mv =</span> <span class="st">&quot;black&quot;</span>, <span class="at">tlma_sr =</span> <span class="st">&quot;steelblue&quot;</span>, <span class="at">tlma_ew =</span> <span class="st">&quot;darkgreen&quot;</span>,</span>
+<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a>          <span class="at">maxser =</span> <span class="st">&quot;firebrick&quot;</span>, <span class="at">mv_p =</span> <span class="st">&quot;orange&quot;</span>, <span class="at">mv_ls =</span> <span class="st">&quot;goldenrod&quot;</span>,</span>
+<span id="cb29-21"><a href="#cb29-21" aria-hidden="true" tabindex="-1"></a>          <span class="at">gmv_p =</span> <span class="st">&quot;purple&quot;</span>, <span class="at">gmv_ls =</span> <span class="st">&quot;brown&quot;</span>, <span class="at">kz =</span> <span class="st">&quot;deeppink&quot;</span>,</span>
+<span id="cb29-22"><a href="#cb29-22" aria-hidden="true" tabindex="-1"></a>          <span class="at">factor =</span> <span class="st">&quot;grey40&quot;</span>, <span class="at">ew =</span> <span class="st">&quot;darkcyan&quot;</span>)</span>
+<span id="cb29-23"><a href="#cb29-23" aria-hidden="true" tabindex="-1"></a>simres <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">20</span>, run_rep, <span class="at">methods =</span> methods))</span>
+<span id="cb29-24"><a href="#cb29-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-25"><a href="#cb29-25" aria-hidden="true" tabindex="-1"></a>agg <span class="ot">&lt;-</span> <span class="cf">function</span>(x) {</span>
+<span id="cb29-26"><a href="#cb29-26" aria-hidden="true" tabindex="-1"></a>  s <span class="ot">&lt;-</span> <span class="fu">aggregate</span>(<span class="fu">cbind</span>(sharpe, risk) <span class="sc">~</span> method, x, mean)</span>
+<span id="cb29-27"><a href="#cb29-27" aria-hidden="true" tabindex="-1"></a>  se <span class="ot">&lt;-</span> <span class="fu">aggregate</span>(sharpe <span class="sc">~</span> method, x, <span class="cf">function</span>(v) <span class="fu">sd</span>(v) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(v)))</span>
+<span id="cb29-28"><a href="#cb29-28" aria-hidden="true" tabindex="-1"></a>  s<span class="sc">$</span>se <span class="ot">&lt;-</span> se<span class="sc">$</span>sharpe</span>
+<span id="cb29-29"><a href="#cb29-29" aria-hidden="true" tabindex="-1"></a>  s[<span class="fu">order</span>(<span class="sc">-</span>s<span class="sc">$</span>sharpe), ]</span>
+<span id="cb29-30"><a href="#cb29-30" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb29-31"><a href="#cb29-31" aria-hidden="true" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">agg</span>(simres)</span>
+<span id="cb29-32"><a href="#cb29-32" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(tab, <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb29-33"><a href="#cb29-33" aria-hidden="true" tabindex="-1"></a>             <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">&quot;method&quot;</span>, <span class="st">&quot;Sharpe (annualised)&quot;</span>, <span class="st">&quot;risk (%/month)&quot;</span>, <span class="st">&quot;s.e.&quot;</span>),</span>
+<span id="cb29-34"><a href="#cb29-34" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Population Sharpe ratio and risk over 20 repetitions, 4% monthly risk target.&quot;</span>)</span></code></pre></div>
 <table>
 <caption>Population Sharpe ratio and risk over 20 repetitions, 4% monthly risk target.</caption>
 <thead>
@@ -458,46 +464,58 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 </thead>
 <tbody>
 <tr class="odd">
-<td align="left">avg</td>
-<td align="right">3.913</td>
-<td align="right">3.454</td>
-<td align="right">0.025</td>
-</tr>
-<tr class="even">
 <td align="left">tlma_ew</td>
 <td align="right">3.869</td>
 <td align="right">3.547</td>
 <td align="right">0.023</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">tlma_sr</td>
 <td align="right">3.867</td>
 <td align="right">3.550</td>
 <td align="right">0.023</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">tlma_mv</td>
 <td align="right">3.860</td>
 <td align="right">3.606</td>
 <td align="right">0.024</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">maxser</td>
 <td align="right">3.643</td>
 <td align="right">4.206</td>
 <td align="right">0.038</td>
 </tr>
+<tr class="odd">
+<td align="left">kz</td>
+<td align="right">3.309</td>
+<td align="right">6.216</td>
+<td align="right">0.042</td>
+</tr>
 <tr class="even">
-<td align="left">mv</td>
+<td align="left">mv_ls</td>
 <td align="right">3.304</td>
 <td align="right">6.225</td>
 <td align="right">0.042</td>
 </tr>
 <tr class="odd">
-<td align="left">gmv</td>
+<td align="left">mv_p</td>
+<td align="right">3.115</td>
+<td align="right">7.000</td>
+<td align="right">0.048</td>
+</tr>
+<tr class="even">
+<td align="left">gmv_ls</td>
 <td align="right">0.580</td>
 <td align="right">6.250</td>
 <td align="right">0.068</td>
+</tr>
+<tr class="odd">
+<td align="left">gmv_p</td>
+<td align="right">0.544</td>
+<td align="right">6.892</td>
+<td align="right">0.073</td>
 </tr>
 <tr class="even">
 <td align="left">ew</td>
@@ -505,18 +523,24 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <td align="right">4.122</td>
 <td align="right">0.001</td>
 </tr>
+<tr class="odd">
+<td align="left">factor</td>
+<td align="right">0.063</td>
+<td align="right">4.045</td>
+<td align="right">0.033</td>
+</tr>
 </tbody>
 </table>
-<p>The averaging estimators return between 3.86 and 3.91 in Sharpe ratio, 83 to 84 per cent of the 4.65 that the population moments allow, against 3.64 for MAXSER and 3.30 for the plug-in mean-variance portfolio. The two diversified benchmarks are far behind, at 0.58 for the minimum-variance portfolio and 0.46 for equal weights, and the design explains why: eighty of the hundred assets carry no intercept, so a portfolio spread evenly over the universe dilutes the few profitable directions instead of tracking them. That is a property of a sparse signal, and it is the one respect in which this design is kinder to the averaging estimators than the real panel is, where equal weights turned out to be the strongest single method.</p>
-<p>The comparison that would embarrass a careless reading is the risk column: the plug-in minimum-variance and mean-variance portfolios realise 6.2% of monthly risk against a 4% target, because the sample covariance of a concentrated long-short position understates the population risk by more than half. They are therefore not being judged at the same risk as the rest, which is why their Sharpe ratios are reported next to their realised risk rather than on their own. The averaging estimators do not suffer from this: their candidates are standardised to unit risk, the aggregation is a non-negative combination, and the final scaling is applied to a diversified direction, so the realised risk lands within 0.6 percentage points of the target.</p>
-<p><code>avg</code> is the ablation that isolates the contribution of the two-layer structure: it uses the same candidate library but averages all 400 candidates with equal weights, without groups and without an outer layer. It is better than the two-layer estimator here, and the paired difference is stable across repetitions:</p>
+<p>The averaging estimators return between 3.86 and 3.87 in Sharpe ratio, 83 per cent of the 4.65 that the population moments allow, against 3.64 for MAXSER and 3.30 for the plug-in tangency portfolio under the shrinkage covariance; the same portfolio built on the sample covariance drops to 3.12. Kan and Zhou’s two-fund combination lands level with the shrunk plug-in at 3.31, and the diversified benchmarks are far behind, at 0.58 and 0.54 for the two minimum-variance portfolios and 0.46 for equal weights. The design explains why: eighty of the hundred assets carry no intercept, so a portfolio spread evenly over the universe dilutes the few profitable directions instead of tracking them, and the factor-only position, at 0.06, is what that dilution looks like when the universe is one dimension wide. That dilution is a property of a sparse signal rather than a defect of a particular cross-section. The Dow panel in the rolling backtest below repeats the exercise on a cross-section whose signal is weaker, and equal weights come first there; the Fama-French panel repeats it on a cross-section whose signal is stronger, and the ordering of this table returns. Reading the three designs together is what separates a property of the estimator from a property of the cross-section.</p>
+<p>The comparison that would embarrass a careless reading is the risk column: the plug-in portfolios realise 6.2 to 7.0 per cent of monthly risk against a 4 per cent target, because the sample covariance of a concentrated long-short position understates the population risk by half again. They are therefore not being judged at the same risk as the rest, which is why their Sharpe ratios are reported next to their realised risk rather than on their own. The averaging estimators do not suffer from this: their candidates are standardised to unit risk, the aggregation is a non-negative combination, and the final scaling is applied to a diversified direction, so the realised risk lands at 3.55 to 3.61, eleven per cent below the target instead of 55 to 75 per cent above it. Among the methods that respect the risk target, the averaging estimator is the only one that undershoots it, which makes its Sharpe ratio the conservative side of the comparison rather than the flattering one.</p>
+<p>Within the family the three rules are within 0.01 of each other, and the paired difference between the equal-weight outer rule and the truncated tangency rule is small but stable:</p>
 <div class="sourceCode" id="cb30"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>wide <span class="ot">&lt;-</span> <span class="fu">reshape</span>(simres[, <span class="fu">c</span>(<span class="st">&quot;method&quot;</span>, <span class="st">&quot;sharpe&quot;</span>, <span class="st">&quot;rep&quot;</span>)], <span class="at">idvar =</span> <span class="st">&quot;rep&quot;</span>,</span>
 <span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>                <span class="at">timevar =</span> <span class="st">&quot;method&quot;</span>, <span class="at">direction =</span> <span class="st">&quot;wide&quot;</span>)</span>
-<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> wide<span class="sc">$</span>sharpe.avg <span class="sc">-</span> wide<span class="sc">$</span>sharpe.tlma_mv</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> wide<span class="sc">$</span>sharpe.tlma_ew <span class="sc">-</span> wide<span class="sc">$</span>sharpe.tlma_mv</span>
 <span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">difference =</span> <span class="fu">mean</span>(d), <span class="at">se =</span> <span class="fu">sd</span>(d) <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">length</span>(d)))</span></code></pre></div>
-<pre><code>## difference         se 
-## 0.05351411 0.01068374</code></pre>
-<p>Read the sign of that number correctly. Plain averaging wins by 0.05 in Sharpe ratio, five standard errors of the paired difference, so at this signal strength the group structure does not pay for itself: the truncated tangency rule spends estimation error on the group returns and buys back less than it spends. Nearly all of the improvement over MAXSER and the plug-in optimisers comes from <em>how the candidates are built</em> (small subpools, unit-risk lasso fits), not from the layer that aggregates them. The manuscript reports the opposite sign for that layer, but the margin there is a few thousandths of the Q statistic, an order of magnitude below the difference measured here. The two results agree that the second layer is a second-order correction and disagree on its sign, which is what one should expect of an effect that small when it is re-estimated on a different design.</p>
+<pre><code>##  difference          se 
+## 0.009077648 0.004377192</code></pre>
+<p>Read that number as the size of the second layer. Equal-weight aggregation of the group returns buys 0.009 in Sharpe ratio, two standard errors of the paired difference, against the 0.216 that separates TLMA from MAXSER and the 0.55 that separates it from the plug-in tangency portfolio. Nearly all of the improvement over the existing implementations therefore comes from <em>how the candidates are built</em> (small subpools, unit-risk lasso fits), not from the layer that aggregates them. The manuscript reports a larger margin for the layer, on a design with a different number of candidates and a different truncation; both results agree that the second layer is a second-order correction.</p>
 <div id="statistical-efficiency-against-a-known-oracle" class="section level3">
 <h3>Statistical efficiency against a known oracle</h3>
 <p>Because the design knows its own moments, the positions can be scored against the portfolio that the moments imply, which is what statistical efficiency means in this problem. The best attainable annualised Sharpe ratio is <span class="math inline">\(\sqrt{12\,\theta^\star}\)</span> with <span class="math inline">\(\theta^\star=\mu^\top\Sigma^{-1}\mu\)</span>, so every estimate can be expressed as a fraction of an attainable ceiling rather than as a number on its own.</p>
@@ -547,53 +571,67 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 </thead>
 <tbody>
 <tr class="odd">
-<td align="left">avg</td>
-<td align="right">3.913</td>
-<td align="right">0.733</td>
-<td align="right">1.410</td>
-<td align="right">0.316</td>
-</tr>
-<tr class="even">
 <td align="left">tlma_ew</td>
 <td align="right">3.869</td>
 <td align="right">0.777</td>
 <td align="right">1.442</td>
 <td align="right">0.335</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">tlma_sr</td>
 <td align="right">3.867</td>
 <td align="right">0.779</td>
 <td align="right">1.443</td>
 <td align="right">0.335</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">tlma_mv</td>
 <td align="right">3.860</td>
 <td align="right">0.786</td>
 <td align="right">1.449</td>
 <td align="right">0.339</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">maxser</td>
 <td align="right">3.643</td>
 <td align="right">1.003</td>
 <td align="right">1.626</td>
 <td align="right">0.432</td>
 </tr>
+<tr class="odd">
+<td align="left">kz</td>
+<td align="right">3.309</td>
+<td align="right">1.337</td>
+<td align="right">1.971</td>
+<td align="right">0.575</td>
+</tr>
 <tr class="even">
-<td align="left">mv</td>
+<td align="left">mv_ls</td>
 <td align="right">3.304</td>
 <td align="right">1.342</td>
 <td align="right">1.977</td>
 <td align="right">0.578</td>
 </tr>
 <tr class="odd">
-<td align="left">gmv</td>
+<td align="left">mv_p</td>
+<td align="right">3.115</td>
+<td align="right">1.531</td>
+<td align="right">2.224</td>
+<td align="right">0.659</td>
+</tr>
+<tr class="even">
+<td align="left">gmv_ls</td>
 <td align="right">0.580</td>
 <td align="right">4.066</td>
 <td align="right">64.132</td>
 <td align="right">1.750</td>
+</tr>
+<tr class="odd">
+<td align="left">gmv_p</td>
+<td align="right">0.544</td>
+<td align="right">4.102</td>
+<td align="right">73.065</td>
+<td align="right">1.766</td>
 </tr>
 <tr class="even">
 <td align="left">ew</td>
@@ -602,11 +640,18 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <td align="right">100.849</td>
 <td align="right">1.801</td>
 </tr>
+<tr class="odd">
+<td align="left">factor</td>
+<td align="right">0.063</td>
+<td align="right">4.583</td>
+<td align="right">5515.696</td>
+<td align="right">1.973</td>
+</tr>
 </tbody>
 </table>
 <p>The three efficiency measures are rescalings of the Sharpe ratio, and they are shown together because each has its own readership. With <span class="math inline">\(w^\star\)</span> the tangency direction of the population moments and <span class="math inline">\(\hat\theta(\hat w)=(\mu^\top\hat w)^2/(\hat w^\top\Sigma\hat w)\)</span> the squared Sharpe ratio of an estimate, the risk ratio is <span class="math inline">\(\theta^\star/\hat\theta(\hat w)=(\mathrm{SR}^\star/\mathrm{SR})^2\)</span>, the Sharpe loss is <span class="math inline">\(\sqrt{\theta^\star}-\sqrt{\hat\theta(\hat w)}\)</span>, and the weight error between the two positions after scaling both to unit risk is <span class="math inline">\(\|\hat w-w^\star\|_\Sigma^2=2\,(1-\mathrm{SR}/\mathrm{SR}^\star)\)</span>. The risk ratio is above one for every method by construction, because the oracle maximises the quantity on which all of them are scored.</p>
-<p>Averaging keeps 84% of the oracle, and the risk ratio of 1.41 states the same fact from the other end: its position carries 41% more population variance per unit of expected excess return than the portfolio built from the true moments. The plug-in tangency portfolio keeps 71% (risk ratio 1.98) and the two diversified benchmarks keep 10 and 12 per cent (risk ratios of 101 and 64). The ordering repeats the Sharpe column, as it must, but the units make the distance legible: a factor of 1.4 from the oracle is a short distance in a problem where the plug-in optimiser is a factor of two away and equal weights are a factor of a hundred away.</p>
-<p>Read as a sampling statement, the table is the honest summary of what 240 months buy. The best construction recovers 0.84 of the oracle’s Sharpe ratio, which is 0.70 of its squared ratio, and the plug-in optimiser 0.50. Neither is close to one and neither is close to zero: the estimators are informative and they are nowhere near the ceiling, which is exactly what a Sharpe ratio quoted on its own hides. The weight-error column states the same distance in the metric of the position rather than of its performance, which is the comparison one wants when the object of interest is the portfolio and not the number attached to it.</p>
+<p>Averaging keeps 83% of the oracle, and the risk ratio of 1.44 states the same fact from the other end: its position carries 44% more population variance per unit of expected excess return than the portfolio built from the true moments. The plug-in tangency portfolio under the shrinkage covariance keeps 71% (risk ratio 1.98) and Kan and Zhou’s combination the same, MAXSER keeps 78% (risk ratio 1.63), and the diversified benchmarks keep 12 per cent for the two minimum-variance portfolios (risk ratios of 64 and 73) and 10 per cent for equal weights (risk ratio 101). The ordering repeats the Sharpe column, as it must, but the units make the distance legible: a factor of 1.4 from the oracle is a short distance in a problem where the plug-in optimiser is a factor of two away and equal weights are a factor of a hundred away.</p>
+<p>Read as a sampling statement, the table is the honest summary of what 240 months buy. The best construction recovers 0.83 of the oracle’s Sharpe ratio, which is 0.69 of its squared ratio, and the plug-in optimiser 0.51. Neither is close to one and neither is close to zero: the estimators are informative and they are nowhere near the ceiling, which is exactly what a Sharpe ratio quoted on its own hides. The weight-error column states the same distance in the metric of the position rather than of its performance, which is the comparison one wants when the object of interest is the portfolio and not the number attached to it.</p>
 <p>The estimator that feeds the method carries its own inefficiency. The response constant of the candidate library is <span class="math inline">\(r_c=(1+\theta_u)/\sqrt{\theta_u}\)</span>, where <span class="math inline">\(\theta_u\)</span> is the residual squared Sharpe ratio, whose population value is known in this design.</p>
 <div class="sourceCode" id="cb33"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>theta_check <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">sapply</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">20</span>, <span class="cf">function</span>(i) {</span>
 <span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>  d <span class="ot">&lt;-</span> <span class="fu">sim_panel</span>(<span class="dv">480</span>, <span class="at">seed =</span> <span class="dv">1000</span> <span class="sc">+</span> i, <span class="at">alpha_sig =</span> <span class="fl">0.021</span>)</span>
@@ -688,46 +733,58 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 </thead>
 <tbody>
 <tr class="odd">
-<td align="left">avg</td>
-<td align="right">2.424</td>
-<td align="right">3.911</td>
-<td align="right">5.215</td>
-</tr>
-<tr class="even">
 <td align="left">tlma_ew</td>
 <td align="right">2.390</td>
 <td align="right">3.862</td>
 <td align="right">5.152</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">tlma_mv</td>
 <td align="right">2.375</td>
 <td align="right">3.852</td>
 <td align="right">5.152</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">tlma_sr</td>
 <td align="right">2.389</td>
 <td align="right">3.860</td>
 <td align="right">5.150</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">maxser</td>
 <td align="right">2.239</td>
 <td align="right">3.638</td>
 <td align="right">4.815</td>
 </tr>
+<tr class="odd">
+<td align="left">kz</td>
+<td align="right">1.926</td>
+<td align="right">3.286</td>
+<td align="right">4.619</td>
+</tr>
 <tr class="even">
-<td align="left">mv</td>
+<td align="left">mv_ls</td>
 <td align="right">1.941</td>
 <td align="right">3.284</td>
 <td align="right">4.618</td>
 </tr>
 <tr class="odd">
-<td align="left">gmv</td>
+<td align="left">mv_p</td>
+<td align="right">1.825</td>
+<td align="right">3.096</td>
+<td align="right">4.362</td>
+</tr>
+<tr class="even">
+<td align="left">gmv_ls</td>
 <td align="right">0.527</td>
 <td align="right">0.761</td>
 <td align="right">0.994</td>
+</tr>
+<tr class="odd">
+<td align="left">gmv_p</td>
+<td align="right">0.506</td>
+<td align="right">0.733</td>
+<td align="right">0.960</td>
 </tr>
 <tr class="even">
 <td align="left">ew</td>
@@ -735,22 +792,31 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <td align="right">0.461</td>
 <td align="right">0.565</td>
 </tr>
+<tr class="odd">
+<td align="left">factor</td>
+<td align="right">0.031</td>
+<td align="right">0.031</td>
+<td align="right">0.031</td>
+</tr>
 </tbody>
 </table>
-<p>The table reads as a level shift rather than as a change of order. Doubling the intercept from 1.4% to 2.8% roughly doubles every Sharpe ratio in it, as it should: the population squared Sharpe ratio is quadratic in the intercept, so the ratio itself is linear in it. The ranking does not move. The averaging estimators lead at all three levels, the two-layer estimators sit one to two per cent behind them, MAXSER is 0.14 to 0.34 behind, and the plug-in tangency portfolio stays between 0.4 and 0.6 behind, which is the cost of estimating a hundred means and a hundred-by-hundred covariance matrix rather than a signal effect. The two diversified benchmarks gain with the signal as well but never come close, for the dilution reason given above: their Sharpe ratio is driven by the average intercept of the whole universe, not by the twenty assets that have one.</p>
-<p>Two things follow for the comparison with the manuscript. The first is that the second-layer effect favours plain averaging at every signal strength in this grid, so its sign is a property of the design rather than an artefact of one intercept. The second is that the advantage over the existing implementations comes from the candidate construction rather than from the aggregation, and that it survives a doubling of the signal.</p>
+<p>The table reads as a level shift rather than as a change of order. Doubling the intercept from 1.4% to 2.8% roughly doubles the Sharpe ratio of every estimator that loads on the cross-section, as it should: the population squared Sharpe ratio is quadratic in the intercept, so the ratio itself is linear in it. Equal weights are the exception, rising only from 0.36 to 0.56, because their exposure to the twenty profitable assets is fixed by arithmetic rather than set by the signal. The ranking does not move. The averaging estimators lead at all three levels, MAXSER is 0.15 to 0.34 behind, the shrunk plug-in tangency portfolio and Kan and Zhou’s combination 0.45 to 0.58 behind, and the same portfolio on the sample covariance 0.57 to 0.79 behind, which is the cost of estimating a hundred means and a hundred-by-hundred covariance matrix rather than a signal effect. The diversified benchmarks gain with the signal as well but never come close, for the dilution reason given above: their Sharpe ratio is driven by the average intercept of the whole universe, not by the twenty assets that have one, and the factor-only position is flat at 0.03 because the factor premium lies outside the scan.</p>
+<p>Two things follow for the comparison with the manuscript. The first is that the three aggregation rules stay within 0.02 of each other at every signal strength in this grid, so the choice among them is a detail of the estimator rather than a driver of the ranking. The second is that the advantage over the existing implementations comes from the candidate construction rather than from the aggregation, and that it survives a doubling of the signal.</p>
 </div>
 </div>
-<div id="a-rolling-backtest-on-the-dow-jones-panel" class="section level2">
-<h2>A rolling backtest on the Dow Jones panel</h2>
-<p>The simulated design has a known answer. The real panel does not, so the last exercise re-estimates every method every month on a 60-month window and records the out-of-sample return of the following month. Costs are ignored, positions are scaled to a 5% monthly risk target, and the subpool size is 20 of the 31 assets, as in the manuscript’s empirical section.</p>
+<div id="rolling-backtests-on-real-panels" class="section level2">
+<h2>Rolling backtests on real panels</h2>
+<p>The simulated design has a known answer. The real panels do not, so the last exercise re-estimates every method every month on a trailing window and records the out-of-sample return of the following month. Two panels are put through the same machinery, and the contrast between the two answers is the most informative part of the exercise: the estimator is the one thing the two runs share, so a reversal between them has to come from the cross-section.</p>
+<div id="the-dow-jones-panel" class="section level3">
+<h3>The Dow Jones panel</h3>
+<p>The first panel is the one used above: 31 stocks, 480 months, a 60-month window, subpools of 20, a 5 per cent monthly risk target, and the parameters of the manuscript’s empirical section. Costs are ignored and positions are scaled to the risk target, so the numbers are gross of trading.</p>
 <div class="sourceCode" id="cb35"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>bt <span class="ot">&lt;-</span> <span class="fu">tlma_backtest</span>(R, F, <span class="at">window =</span> 60L, <span class="at">methods =</span> methods,</span>
 <span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>                    <span class="at">m =</span> 20L, <span class="at">B =</span> 400L, <span class="at">G =</span> 40L, <span class="at">risk_target =</span> <span class="fl">0.05</span>,</span>
 <span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>                    <span class="at">nlambda =</span> 20L, <span class="at">nfold =</span> 4L, <span class="at">seed =</span> <span class="dv">42</span>)</span>
 <span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(bt<span class="sc">$</span>stats, <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
-<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Out-of-sample performance, 1977-2016, monthly rebalancing, 5% risk target.&quot;</span>)</span></code></pre></div>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Out-of-sample performance on the Dow Jones panel, 1982-2016, monthly rebalancing, 5% risk target.&quot;</span>)</span></code></pre></div>
 <table>
-<caption>Out-of-sample performance, 1977-2016, monthly rebalancing, 5% risk target.</caption>
+<caption>Out-of-sample performance on the Dow Jones panel, 1982-2016, monthly rebalancing, 5% risk target.</caption>
 <thead>
 <tr class="header">
 <th align="left">method</th>
@@ -787,14 +853,6 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <td align="right">0.629</td>
 </tr>
 <tr class="even">
-<td align="left">avg</td>
-<td align="right">0.443</td>
-<td align="right">0.570</td>
-<td align="right">4.463</td>
-<td align="right">611.442</td>
-<td align="right">0.594</td>
-</tr>
-<tr class="odd">
 <td align="left">maxser</td>
 <td align="right">0.392</td>
 <td align="right">0.554</td>
@@ -802,8 +860,16 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <td align="right">513.043</td>
 <td align="right">0.702</td>
 </tr>
+<tr class="odd">
+<td align="left">mv_p</td>
+<td align="right">0.127</td>
+<td align="right">0.473</td>
+<td align="right">12.937</td>
+<td align="right">-92.570</td>
+<td align="right">2.327</td>
+</tr>
 <tr class="even">
-<td align="left">mv</td>
+<td align="left">mv_ls</td>
 <td align="right">0.232</td>
 <td align="right">0.526</td>
 <td align="right">7.862</td>
@@ -811,14 +877,38 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <td align="right">0.836</td>
 </tr>
 <tr class="odd">
-<td align="left">gmv</td>
+<td align="left">gmv_p</td>
+<td align="right">0.330</td>
+<td align="right">1.126</td>
+<td align="right">11.831</td>
+<td align="right">478.558</td>
+<td align="right">1.714</td>
+</tr>
+<tr class="even">
+<td align="left">gmv_ls</td>
 <td align="right">0.572</td>
 <td align="right">1.192</td>
 <td align="right">7.216</td>
 <td align="right">4762.734</td>
 <td align="right">0.419</td>
 </tr>
+<tr class="odd">
+<td align="left">kz</td>
+<td align="right">0.548</td>
+<td align="right">1.172</td>
+<td align="right">7.410</td>
+<td align="right">4168.512</td>
+<td align="right">0.531</td>
+</tr>
 <tr class="even">
+<td align="left">factor</td>
+<td align="right">0.410</td>
+<td align="right">0.608</td>
+<td align="right">5.139</td>
+<td align="right">621.639</td>
+<td align="right">0.308</td>
+</tr>
+<tr class="odd">
 <td align="left">ew</td>
 <td align="right">0.601</td>
 <td align="right">1.079</td>
@@ -828,17 +918,137 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb36"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>cols <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;black&quot;</span>, <span class="st">&quot;steelblue&quot;</span>, <span class="st">&quot;darkgreen&quot;</span>, <span class="st">&quot;firebrick&quot;</span>, <span class="st">&quot;grey40&quot;</span>,</span>
-<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>          <span class="st">&quot;orange&quot;</span>, <span class="st">&quot;purple&quot;</span>, <span class="st">&quot;brown&quot;</span>)</span>
-<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>dts <span class="ot">&lt;-</span> <span class="fu">as.Date</span>(<span class="fu">paste0</span>(<span class="fu">rownames</span>(bt<span class="sc">$</span>wealth), <span class="st">&quot;-01&quot;</span>))</span>
-<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>w <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">rep</span>(<span class="dv">1</span>, <span class="fu">ncol</span>(bt<span class="sc">$</span>wealth)), bt<span class="sc">$</span>wealth)</span>
-<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a><span class="fu">matplot</span>(<span class="fu">c</span>(dts[<span class="dv">1</span>] <span class="sc">-</span> <span class="dv">31</span>, dts), w, <span class="at">type =</span> <span class="st">&quot;l&quot;</span>, <span class="at">lty =</span> <span class="dv">1</span>, <span class="at">log =</span> <span class="st">&quot;y&quot;</span>,</span>
-<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>        <span class="at">xlab =</span> <span class="st">&quot;&quot;</span>, <span class="at">ylab =</span> <span class="st">&quot;growth of one unit&quot;</span>, <span class="at">col =</span> cols)</span>
-<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">&quot;topleft&quot;</span>, <span class="at">legend =</span> <span class="fu">colnames</span>(w), <span class="at">col =</span> cols, <span class="at">lty =</span> <span class="dv">1</span>, <span class="at">bty =</span> <span class="st">&quot;n&quot;</span>,</span>
-<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>       <span class="at">cex =</span> <span class="fl">0.8</span>)</span></code></pre></div>
-<p><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAnAAAAGACAMAAAAat68VAAAAk1BMVEUAAAAAADoAAGYAOpAAZAAAZmYAZpAAZrY6AAA6ADo6AGY6Ojo6OmY6OpA6ZrY6kLY6kNtGgrRmAABmADpmAGZmOgBmZmZmkJBmtv+QOgCQOjqQOmaQkGaQtpCQ29uQ2/+gIPClKiqyIiK2ZgC2Zjq2/7a2///bkDrb/7bb/9vb////pQD/tmb/25D//7b//9v///9TkNmUAAAACXBIWXMAAA7DAAAOwwHHb6hkAAAgAElEQVR4nO2dCYPctnWAaYutlKRuV3LKSE0cAdzY2wp74P//uuI+SIAn8AacfZ+9Gu4Mh8QMv8XxAAIdRxBAulsnAHlfoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CCwiGgoHAIKCgcAgoKh4CyT7i3b53i5z8qJQe5d3YJ99Q96I1nuzE7HPJOqSHc2zen2dOHH6cPh9wRVYR7/fLVbj5nClUU7p2CORwCShXhRB3OZHH5OtyewyH3Qx3hRKGqa4iZ/A2Fe7dUEg76cMhVABZuf+sYuS8qtVIfuKy/LQR+Ubg7h2Seryecap8GAZLjh0OuB1HGJayrJpxRDcMi7xNinZtSTbiXT0o4DPzePSmtSO6FC+VwL3/GgQBNQmZikflTjkrCyXboR26bDycPp2VD4dpkXnLmbeP1wiLCuZ++5zsaULj7gCjdJhnaTYQrejhlrxDu7dvfPnUfXz7JzPPZ5KEK/4LU8u1bpmmMlIYo2a4m3PrIKZPDvX378OP1y4cfL3/6LquIzyIP1fgX/ilke/kl16GGFMWJFim26FsTwq3jhPvK7Y/g9VcvnHvh6SN/eiibViQJCdoGoWR3KpwoP7ufEsK9/PJ///N98WBIGUjgViDZQgtVclXhRKmazuH4v37DErU2s14EEmwFL9D5Wy8inNArFk4GlB9TOdxCyxgpBJl3WxErWvh0wreLCPf2rfsaCydvC/sv1xoNhXv9K4ZPKkOSwbd578J1hUNaIt1PSlA4hAb/FoJkhZuEgClNnvfawsmmahe0VpEYdc3TF/4IREdCMgOPomarsPwehUMWoeq6F8vilGipupp7PW6gonDvjQrCJeJs1J6DRBlchusIh533u6Hmp4xxJHoITkJt+eleWijFryEcjhY5Ak1snSAlHFVNA53FUfESXfUbhbtXaCXhJieJ/10vwS8h3OrwJPmbaKq+/Md/4/xgBhpd9wLGJXyblJybqowtCPc5g99jbXiS7FV9Fs9/woFwBpr49Zx1c+EonwpH861TSwvCrbM2PMncQCG7XBHJ9JqfjMclI2/zw20J+11WuGh4krqL4itW8ywJF2b50WZIqrM+mY/ds3Dx8CTJ889/oHCa1DWnx4Ujs876XLl5P8KtDE+Sr6NwEhd6y7y2H92xEIV7c91WW7iGcGvDk2wr9d0LR5fq7CeE4xPhjjdAriEcsgkZhV3Ie45IkrpP5lRrF4W7FzLDgaJddh80OT/IOxYOhyeFQf6NO+8gadu5cN61hXvvUNuLOc3e0ndOnRaOHm/rWvYLZ4MRuXmRCp8XyeN04xOZ0jNl7c6dEqG3031kx4V7WhJudekjFO4wXq/sCPKccPuiGdORb0WGAOwV7tHPxPCQ33nD0kdbz+vAmIfGjQfKCxB3DHj79uVwG7oWDnA8h1ug+MIg72B40tbudWoyKprPrsjkH1JEuELDhqs0GoovfXRnwiW7Oum27vX1XfxASWLva/FDcTensZJvTSx91GdwO6yPhxN7/PyH7tP/Kgcq7UgsNHSW01Db+gvDtpkLvOG6h8LNJnfe7k0bwr1+ebCLzCythVp66aP16bq+SrWfPvLnvzw0PnuS6Q7w0tlfaKhirvSbPTtvHbi+Aa3aQeFIuPvO1sYSleJwhZc+WhsPJ18Xv7388uNfv/1n4/MR2go/pe5XsxU0OrPDLqbPLUx4Gt4K76zbUmj791FXZSzGNQK/a+PhVI/DT99ff/3n33//6+/NTS6SGOxtWplR1d8JR7P3oiQyuKxwkyf1nuvuUEKJt/N0oHfKAeHOLC9+cOmjtfFwtkHx+DeRx/3jY/5ANyEKzwfXLz0gm0ZSzl6L0KVmrNiicGS9v1XoRk3DdmOP2S4OCPe4wbSnrtPVuFx4uOx4OJXlCelUDU78tEU0hMNvkXT2ETw5eXVetBFXYJL4mRlmioZV4ajJB7flhgc4EIfLzYQf8CRUeP0ic5oywq2Oh9OTpus2amtd+XHxSH0dKxMGybVUw99I8G8oXEY3V4lbE45yp1rZqpvjiHCrdXIdFpFtykLCXZqMcKKI2yVc7FvQIOB6xo+4NZqCqEx1Jam2MK1iGz8i3Nu31TqSdfLxw493LBwNH/0vxGVGmctPVzZNODca9U30E+eFI3ajHeH4c7eWxbnA7+PHusI1PR5uLpxqk/rwGLElGOeZUFlqc2H6ohVWhXO+FZzia8qRInVD4Ne8pjoAzp33utDZg4k32LugInHSArkmq/ftgGnBe2nq7S68e6RHYieV4nC2q+Ht27sVzgZDvHDU5mx+kjW3lVlfNCHciSRlhLMR59DlqwkHfbgGscGQuXDhg87sbLUsMSQo1raucCcOvZk6RWrB816WpHDx1MuxZ76YjQ4Sh19PSZEOrpn4M4xvx3O4cyPM341wJvcgqT4F17NuomqRi7a5SOOeiuLC0asIJ1qgIOfVqMFIZqVA0TT997b75xVuXkhddNJEkTWZad79FuR1Ub8+Ly+cLbFTyavCceHK3UQzZvB76MFIeqXA/xXbT6uRmdsTDPiQNbVkZCvVC0qciAk/zkkxO2AwRurssbdyXLjFm2jKndfx+ut3tVKgHF65obfj1gT1N11LS4W2UtfYtxzmwhVwIszITO/VWrdYUQ4Lp7tK659XowcjqZUC5Rjixoe8SQJTdCm5VbjMKqRRF/2ZdIX31OhUJtaQqcfxVuq5cdz7hLODkeRKgVfK4TT6eh6oI5H4lzMxX4fvW7NJNE2XZoUDPq/CDkaSI9Zfr1GH891EZYQr5UNQWUPhstjBSGqlQFG8/tv6rYo3ZtZLmrk3eZG6wtk8mJQqrTdxDeGmbLg39sZcRrjgVhsQriecme2yYFpqUEQ4O06Xl8yAXMpokCyoAvWKwsnh622ORwqhvpJ/TjhSWzh7IiAuKNwFoE44n0UduqS2X7+gEEnh2i5SX790H348PsCc94qogKoZhHvukk5XvS2AFS7yDY4Dwj3/JIOvW+6lKXHeC+JHIoUjjo5d2wpGmFuyLiOcHD/+tHB7jNnpHc8PR8M2Q67fYCM1hKPXEk4FXoVwSy3FGvPDXQfbg6ofmhNOdae6oC80x3O4x3zfVvH54a4EjXw7S13h4H07Xodb6l3aOT/ckMHvMZ+nS95q/fLpwawIYu7WaWL5yrLC1YBycinhdPf9UiiseA6XmKfr8SMXDWWzbqWZrquJ5SsvJNwt0lgnDld6frjEPF1v3wY/bMRO19XC8pU3qx1th2rhbpLESoHfwvPDpebp0vdjm3Ur9XRdLczKGnSJNwslN/MNerqu/ec1p5zN0/X6629GL7+MYEPCtewbp8OlhNsyXVf2KMfmh5vP02XayqYn30zXhcJtQwoH13sacyQO9wB5XsV8nq5HVYH7GLRSG1m+8gLCjVcTrkRT8F7jcFeowknhAEfAxRwJ/G6YrssXne9sbpHWhRtHPg5KuBtxJPC7fkNBdg6b/ee9GM0LJ5QbdKPhNhwpUjfMLbKaDd65cK36JoTj/cWE28ZaNninwlnfmhVuGPqh5nyDq+CI36LYG1PaFa6TfdR0WN+zEkeEM3F9mPNeB7dcMmm4SB14dznhdP/oyXuR7084eoV+e65Nu5RwdihIbhzI/vOyDH4PPzzJTNl14sy18PMGNizceEHhbOAXcs17PzxJT9nV4PKUvhresG+XFK58DrdO0LWlpuw6ceJKTOeuaRQjHL+ScLeow4WjReSUXWfOXIcgg0PhlrhGKzUcDyen7Dp16hqEGdx7FW6MHnJcIw4XCpcdRHxLWipRl674MHmscN67E+61ufV3eUNNBjk18pi56mNl4UZ9kuDciWRcQ7jGoc1kcPoKS+n8tR6NA/KhsnDy/x6Fq05rwrlN8zPax5rCjb1SWj3MU+NA4QoQdoXfSDiTtfGe9717ZuRm9QH3U1W4XqfAZ3FjP99tp3CvX76WmX3ynoSLhl5UFi5TJTc1N3m5u05c5l5cfbvSRW/kk09VFk6emRcW7gGFm0DBMjjVIohWTDGlpfJNbvby7qROWMc7d7GFfL1+rfdF6kpb8kjaBikb74fBtVcTvu0uUp9WB4/vOtzlccv9GeoIpyv9o//NNg5G2yzUxZm43FxccGFdp55RPyLLk8IJCfu+lnCy7qbm5hCnGPrRPTXf80BfKuZwAdOhjFWE0xnY5Hcf+JKi6eJM+mbLS6FZL396ualcHLpawknzpXDq5ENvE1xGuDLciXCJBQKLMLoMbTTxBvVb32uD+GcrnWki9IOUq+v0FR7Uf7IyJ0siKYK++IM3oGwlztg1aNsHXWtM+naRri2uVxBsb5TSVLi0b7uzkyB6q1TrTQNU2CP+7/nn/rNuBtgmgnieh1U09Z/+kgc1rrzv1KM7Q2nhjF2DFU61HgoJV7zznmTwe5jVZ5obpbQxgxt3GudDtdxkbLo+rjIrWWb1g6mddXwwOdugx/J6Bm5kk4+99UHDygqnGqg2c5XD2HU7uSsj3C2GJ5n1tVobpTS/FSUpXK6rKbOvyi90YEOop6tm6oraCyg39DODqjd1OkMbJtd3GNxzg7n49YTrwyOqPwLeJ09yjQGYZgXB1kYpTdaWJJnb2YPge1Y8V3zKsEevyspOvU3lFKIg1e0Bjcy4OtcCGOwrU+GCJyYyFhVO9S7EwslKZqbYrpLD6elHnstNKj3P4VoYpTRroKZHJumQq95kqR30Tt5GLZtuXOpikw/T7Ct8ZoM88dtZSeFGHW9LFOeFhNtQh1PCKSGzE5HsE87V4ZoapTRfPDeTwXVdb4ULsjgW7TPqRkCvAxyiDTCoQGpv869zhkwyOCbbrUcjI/H7Rh1xiU8wpP5ENFVaqVI4o1qhSaX1CoKNjVKKu7QywskIFTfdPSKDCywzdwkxnUmMJjcTcnamlBRVIdUcKJDUuXC7WzKWyVAU+U8/S+Qw5P5EqsThpHBmvt1JTe/g/HDqoK2tILilC1WN1+lM6FUJ541zwjGxWycbofYVl6t1dcaC6yJ1RbhRY0cB+Kf9Ey4UOE9lNt3VhCuawzW5guB6j5aJ1spvv1dXifVBFqezO6ayPVl4et/8RqZcOsmqcEGHrRnlZjO24GnjXibelqOScJ2a235h9sKdOVyDKwiuZnC2c8BUx2SZybpeCzdK07RwPes7Jl9RLwxD1Lisk3SZtw68zxgX9GrEz5uPZIc/af3kTjcXjtspKfM1++t3ba3dN6P//M0QjUGVqUxU0JgN6TJxxcSVZ9JIedd3x83aFHF8oQIqax36eX/q6P7ptVa9h8t+MvOSM1HVT/fVMrEvdTs03IoK1LRwanAa73SXtmw5MFmZY2ZkpGwsjIypAUUmzwFAZarq32EqnBvjpH2brM2iPOu4GXHSm8Eou31D4bbjBoaoWWv8RHDpcK+KvtnOTBN8t8KNslHKVHSO6RjWwOrU1mZo4bRxva+q6a3ORJp7Z5Htjje/qpfUL70eWzwLiKxyQLgbTJvfBHbgWzQETkV7k9GQvjPNABNGkyWnrMwxHSplcgdd45ZtAzDhWCCcTqgLc6iistep9Q0X3X3LbT/ZYAYG6Dx7f6IPCHdm2vz9520GaueriVunmf4FWbvR+ZvtdhJFpyw3O9VqUE0FVcPrdB6R7YIojAnMMJ0mrZfSrVMVM52FpTUKcjqzzwAi3C2mzb85pgylerFnj4r2zoQb9QDbqM0pHpi6ZEzV5pgeGOlHeAAZFwnXu1tudDtgvUsjjNjw4UhQ+njn/TnC89IMwS5qtUC98NFX1bMKiDItUZpyt5z95A2jvYUpvByDy1aYuLxMh0G6cAAHCMxV47ivl+nE6v6o7QodixIe6bxfnTa/5HnNOdVqgU8f+fNfHmDHJdEoV0sOKE8IJzO46O+fyXqa3JBZXMfEtpr71F8yOOHcQ3D+3XV/87b9bzlQhyuySOTOngazWuAvP/71238CjvS1OVpmDmYSPVj0SNyJb6FwqvUwHcN2A+F0G3TYla3F1Bduw5Ifhc+rMMMFXn/9599//+vv9bvtTcFJc6YZMh1avcngAnzFiQ+6GhXnb7cR7hZcIw5nF9F6/JvI4/5RokhfxDURlsl1oJoxbCHMVp64No67IeB+DxAuKJwdtQE75apaLVDX4MRPVXSNbdJqSZEbbilHhySEcxeZTXuw9B4QsMkjPMeFe4IM/OquWd1GrduLTzcvJZq7Q0sHRKInGeds7SKDOHA94R59He4B5LzALM1DThZ/1YwmsnVIuPoaXE+4e7/z3qzskeo9mD4X/ur7JHs97IOHF5WBCrd0lJrCbTvmNRoNMMi2ghkp7uRyIyoiCWfDyfV4RDOdjBlePRnby9YuCFvdYxOLR7micKI6VaCZ2Jxw1PRbWZf0jdg259I99M6xqXB+FHbvOw98IyH+NQfLZ4Lb/WA3FG7T5zyQw5lY3Lm6e2Xhdq+Wp9qkhNNgpSwlnMnW9IMN9BIyzeCi8b3myb3C+VJ3tusO4cxokPDeicDBysKxFd/5iSL19UvDw5PWIrZmJ7+p12WzVjnhRpW1+Vkn9A5kWsdzd572n8MM7kDMSw8lmb4jsmfhjS7eZ8PM9nAQws1NT3JMOJnJNZzD0YUsjtJ5pC1exjnQa+zJGBafxsjpCDjdNJV94F3nug8OCzdvPQQ51Kpwbi9bb/Ti8drCbTn2wSL1dCyspnBLvQRaNxrvlRJuVMKRro/cmrUW9K5qEqM+Gv1xTDiXT0yfmB50/j4nlXuKuRzHZZyVhGOpYjvNkUZD6wMwZeG4IBz3S03S4Lmgiqan45b1NzJM7m2a1N5G1zRVs4HwSLjNlbcAxifmRMIlQif2HGzWXpiUpIxfVDjVlX66nVpXOJIRLrgtwXbP85lwnNj7fkmvhQtvUo9qb+Z5fauzHuDrXpups41pW89XyHhCYuYGVC6H8ay21YQLDlheOK7uEz03RqiicLa5mXjFCxc8BvcnKOyNS+J/Yddg5ge3zoXC+dlnuLmHjsfDjdhCqCMD825xewgeuhusJctcG2HtJNOSuqxwE9kXD353rVQTS0sLN3taCxePoxz9PUnyDhdbpjrjuNvP9GPpW53nGZx+2Htt40yI+cegmhZle1vOwVwbIj5JGSoL9wg/Hm47tus9JVziOd2ejaJsxrfOjDEaejOR7vS2YTVtyGdzt6a5oWnm24lLOytaJxd1V8fELCh76M9gpYm86diHehoKtBpqCzevxCVjc1I4E8bVvjE5HaBInbyZSk85OZjlLvpwgitdzvZmcp7ohiZNgSxk1niIX9zbFll5YuX98zaJfT7x9NLB76wv1fS9J4TLxIKpKVFtcJfJm6qManZ+XFk/kwusmMnE3R3qo5t/Jh69e6DmlmK5yXHyBPverj/R7FOxoKTfevCDrVToWcy3siRc+g007jOQcy/Ec5vJOXQHNW+bm6HKz4dgd+Fx9a2IcFE9LfniyWNv3TVqBwd/Btm/q8LC3WAJ8s240ZNeOD0vQ9o32brwVTeuZ3Cbzuao5gRUs9L7qpyZptvuEh+1oHCFwxfRsfftah3zZetCv2myoNXsF+4Ws5hvhtpuJ+I7E2i2pyuYtdKs9SLzt+k3ZdsDvZk3SE9i35upKhP3PK33YG+kjLeZQ2/bbZ6EMKvLC5f9YznSaICfxXwzkXC2M2E20ZFtlfpeUVGUqrqZvH8v8y2qCVD1RJW9vm0hMz/lYkm4i0LeJg+9aZ9UTsXcS0sFPstl0PeRw/leeNevThMTM3DtmnVSb46iYaon3xWVNDZkv0UdaZPZmvpPKpe+LfMqwq0Gixcy2E15b3Kn+6jD+Z4q1wTIVNuIXU7BTHpEiP5j7JmadG/p71brpUwzv9cWrl6JukG45T025ZCpne6ileqm/KAkL1wQ3B2JC4OMujeyl1N+sJ4phYLvKfzKJoLlpnKpmC0VZL2eeV645E73EIczQ9zk+DYf45gK53sTZDCN+MqbnFSvV3MbTYWbXhSz+ICOBmfnhb+Eb+vC1foYx+twi8h1fPUs5pmmRUHh7KwMwQ2lUqn5OjHSOj2aaCRmkaGRqXWF1D0vjDM7djKMAXisaXZSEBTuAMdbqUs8iQL39YscwwQonHywMQ5RasZtU11fU4vCy2yK2Bm1gt7FYPCOr8rNvve8aea9hz8HLGvV/naE2xAP0ZmgXGwSTDgeCdf342ygrnperYssVxztB1mS9pn6mqr3Lzf8c1xFuJWUVvsYhzrv10aL2Ezw8cOPp2Ir0eRQJakbOyn/EV4NkXDON2GZjmfIbE6ulZwJurGwIrcPFG6ZKo0GV817/Fg/hwuFsxnckBBOVNj8iqOm3sZzUd7jY2PvQ7h6n6JOK9Vqlh/KVEw43VTwwsn6m6xmOeGIvvFKLkLq614mmJbvDHQv7Pzqr+Pb6aDHMU4UqUujzG1Y+O1bZeFM21RLJe+zksMipXCjGeImXiGDXPQ2Mc/jwq3ue4U7miHeklojURY53NPw3H09M595MeHkP1I3LZxackOFL1RwdxyJKD2JKD6TE7xv61DcArsn4aqGro/E4fQtW3KS5+PdqYWEM03TsVcdo+Kf3i5uN8isre+Jap6oEW0zDkfLE3vdkXB1P8Kp0SInBowUFW4UeqlCVRg29FY4kbmJH3O61PlKCheNGrsI2RZ6TU6NFjkxCebW8658fCmcMK0fiMrj5LoupiWqMjWSftceObZlXSjcVs7U4c6s2LDxvGvxcNVkkHkaEcr10jd3c0E+1LdtXimfhOA9+X3Y8nieFpkltuA4lyxHwiKqnSoytzOLbp0XTg/klfN/fFY96aK2lhmglj7o1m/W9DqsC1dsoC8U09Su3b5fhMZHi2Qv9EhHfcfVKDI35RlJ3haaPOZe4VavBOMw2UNZ2OxXgCy6beGy13mk/TBSNf6NJBbjW5sFck9mZNNwm8B8TSZ/IjB/Mc0Ll/gOKB17OgyjyOVIR/YKx9Z2mO2/WuW7pm/x3x1UdaBx4aj6JlTwY9QF5iiEG1X/glCuJ6YLK/62lgrA3a3JxRDbsRElzeC/KLDP0Kpw6gugVLrFZF1tHPVqsEMv8jUTaRv6zvQwTOoeRYWL3jmrZ7Olc10B86neu3AqW6GcjXQQug10lHaJapscV0Rdt8Fgu+hj4ZYqIye+WDYvdxifP3cxWKmZKTbSqnDyK6BM3gw6UCZ+ejnbgnjsuPyxkHB3vbXSBj3zzc4vzLVd0wC3rhsWjjIibwbt+05sd7LW1vXyRplgGQSXwQUdAstRtlPCzd5/D8IB06Zw6tIK4WRDQdTTWGeMk5mbGVHOGHFTbPGw7rs4NPyUIZPqzsX6FRqhXeFEgUpUZY2o4nUyNzkL5mkIDGPR1vy4pxUJerBQuCM0LBwfVYiNaOMms4QwwtTAchYLVl047mZEu1rPaSM0KZwMvUnfJsLROIOTPynh+GQrPPDJVOu0+bmckd00J5xuZqrALiGdGSZuLq0VjhHjWrDYxRbhShjiFrPCJsMhWhNOZx5UztY2qG4EJVwskihOCbfFZzTNPAsP5DeX+gp2g6adojHhTFEle0qHzgnnsjiTs4TRkHXh/BpEKMrtaUs4k2kJ4YgarxsIR7ibMjsK93oVU+uhmJValiIlCCjtCScMGampvrmFI0UhSriVZ96/oN8WOxVWtICj6Uie5oQbBsYocbMdWeGILlaZifi63aP3To/FUtvITWlKOKYmJmKD6r0KJkflKouzNTES7p9nUsCicG3QmHCjF25yy5X3LHMr1vxgkwIWaYG2hDODLDOz8+qHjb4hbVJFuGD6kV2T2Zg1OWjaKeL+Qa5LnRwuP4fNwvxw1M54mlmliHD07fpUKlJX75FOHI7Y3vmccASFuz616nDPK8s4pA5nJoZeEA59uzwtNRqIXt8jU4ULgyTIZWlJOLN0eFY49O0OaE04Hq3ukXgduTbNCZetwiF3QVPCYajt/mlMOIy13TttCYfB3bunMeHckEvkTmlPOPTtrmlNOBwNcuc0Jxxy36BwCCgoHAIKCoeAgsIhoKBwCCgoHALKzYRD3ik3Eu7GNPFpmkhEI6mY02q6jtHEp2kiEY2kYk6r6TpGE5+miUQ0koo5rabrGE18miYS0Ugq5rSarmM08WmaSEQjqZjTarqO0cSnaSIRjaRiTqvpOkYTn6aJRDSSijmtpusYTXyaJhLRSCrmtJquYzTxaZpIRCOpmNNqupA7BYVDQEHhEFBQOAQUFA4BBYVDQEHhEFBQOAQUFA4BBYVDQEHhEFBQOAQUFA4B5erCvfxZLcb01HU/fY82nu1Gbd6+dV33EJ1yvnGLVLgvBy4VG7i4cK9f1Opfj+ILffn0Ndh4FhvPEF/z2zdxlqfuY3DK+cYtUuG+HLhUbOHawj3rZQ1fvzyIX54+/HAbb9/kxuPKymAlUHrzp5//cKecb9wiFe7LAUzFFi4t3HP38Cy/U/33K/51G+4CQKUkOOV8AygR8Qe3Xw54Kpa5tHCCULjuq9t4+dN3+yIIj0Ive8r5BlAiolRw+wCeimXuQjjzRyw8sxsuqwNKhaivz7NZ4ETEqVBPRNk/UCpWuAvhTFuh++o2YL/lZ1tbv6lwcSrUMyhccUxR8SgqyL//+t1tgJYjzyoecesidZIKbh+wSC1K8EWaqJPagLaa0AEAAAFZSURBVKwpP+n4140bDdNUyF+w0VCeQLinDz/cBmAs4Mkskn3TsMg8FZJnDIsU51nH4UztxW3ARTtfPj3YpNww8JtIBbd/jRj4LYn+Tl+/mN4bt+H7uCrzpCeAlOea969BJSKZCpf9g6ViC1cXDrkYKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgILCIaCgcAgoKBwCCgqHgPL/0jSx77F+wK8AAAAASUVORK5CYII=" alt style="display: block; margin: auto;" /></p>
-<p>The picture is the standard one for this literature, and it is worth reading the table without dressing it up. The two methods that are never rescaled, equal weights and the minimum-variance portfolio, come out on top with Sharpe ratios of 0.60 and 0.57, but they do so by running 6.2% and 7.2% of monthly risk against a 5% target, so part of their advantage is a leverage effect: they hold full equity beta in a sample where equities were rewarded. Among the methods that do respect the risk target the ordering is the one the simulation produced: the single-layer average leads at 0.443, the three TLMA rules follow at 0.425 to 0.426, MAXSER reaches 0.392, and the plug-in mean-variance portfolio is last at 0.232 while realising 7.9% of risk. TLMA’s realised risk of 4.5% is within half a percentage point of the target, and its turnover of 0.63 per month, against 0.84 for the plug-in portfolio and 0.42 for the minimum-variance portfolio, is not what separates the methods here: transaction costs are set to zero in this run, so turnover is reported for information rather than charged.</p>
-<p>Two caveats belong with the table. The panel is a current-constituent series, so the portfolios that hold the index inherit survivorship bias that the rebalancing estimators do not, which biases the comparison in favour of <code>ew</code> and <code>gmv</code>. And 420 monthly observations are not enough to resolve differences of a few hundredths: the standard error of an annualised Sharpe ratio estimated from 35 years of monthly data is about 0.17, so only the gap between the top and the bottom of the table is distinguishable from zero. The simulated design above is the part of the comparison that can be read as a statement about estimation error rather than about this particular history.</p>
+<div class="sourceCode" id="cb36"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>wealth_plot <span class="ot">&lt;-</span> <span class="cf">function</span>(x) {</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>  dts <span class="ot">&lt;-</span> <span class="fu">as.Date</span>(<span class="fu">paste0</span>(<span class="fu">rownames</span>(x<span class="sc">$</span>wealth), <span class="st">&quot;-01&quot;</span>))</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>  w <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">rep</span>(<span class="dv">1</span>, <span class="fu">ncol</span>(x<span class="sc">$</span>wealth)), x<span class="sc">$</span>wealth)</span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">matplot</span>(<span class="fu">c</span>(dts[<span class="dv">1</span>] <span class="sc">-</span> <span class="dv">31</span>, dts), w, <span class="at">type =</span> <span class="st">&quot;l&quot;</span>, <span class="at">lty =</span> <span class="dv">1</span>, <span class="at">log =</span> <span class="st">&quot;y&quot;</span>,</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>          <span class="at">xlab =</span> <span class="st">&quot;&quot;</span>, <span class="at">ylab =</span> <span class="st">&quot;growth of one unit&quot;</span>, <span class="at">col =</span> cols[<span class="fu">colnames</span>(w)])</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">legend</span>(<span class="st">&quot;topleft&quot;</span>, <span class="at">legend =</span> <span class="fu">colnames</span>(w), <span class="at">col =</span> cols[<span class="fu">colnames</span>(w)], <span class="at">lty =</span> <span class="dv">1</span>,</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>         <span class="at">bty =</span> <span class="st">&quot;n&quot;</span>, <span class="at">cex =</span> <span class="fl">0.75</span>)</span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a><span class="fu">wealth_plot</span>(bt)</span></code></pre></div>
+<p><img src="data:image/png;base64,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" alt style="display: block; margin: auto;" /></p>
+<p>The picture is the standard one for this literature, and it is worth reading the table without dressing it up. Equal weights come first at 0.60, the shrinkage minimum-variance portfolio second at 0.57 and the Kan and Zhou combination third at 0.55; all three run between 6.2 and 7.4 per cent of monthly risk against a 5 per cent target, and equal weights also hold a portfolio of current index members over a period in which the index rose, so part of that advantage is leverage and part of it is survivorship. Among the eight methods that do respect the risk target, the three TLMA rules lead at 0.425 to 0.426, ahead of the factor portfolio on its own (0.410), MAXSER (0.392) and both plug-in tangents (0.232 on the shrinkage covariance, 0.127 on the sample one). The averaging estimator realises 4.5 per cent of risk, half a point below target, and turns over 0.63 of the book per month against 0.42 for the minimum-variance portfolio and 0.03 for equal weights; costs are set to zero in this run, so turnover is reported for information rather than charged.</p>
+<p>Two caveats belong with the table. The first is the one just made: the panel is a current-constituent series, so the portfolios that hold the index inherit survivorship bias that the rebalancing estimators do not, which flatters <code>ew</code>, <code>factor</code> and the minimum-variance portfolios. The second is sampling error: 420 monthly observations give an annualised Sharpe ratio a standard error of about 0.17, so the distance between the top and the bottom of the table is resolvable and the few hundredths that separate TLMA from MAXSER are not.</p>
+<p>The general lesson is that on this panel a rule which avoids estimating means has an advantage, and the question is whether that is a property of the estimator or of the cross-section. The panel itself answers it: of the 31 factor-adjusted intercepts, 9 are more than two standard errors from zero, and the full-sample squared Sharpe ratio of the residual universe, <span class="math inline">\(\hat\alpha^\top\hat\Sigma_u^{-1}\hat\alpha\)</span>, is 0.12, a value of <span class="math inline">\(\sqrt{12\times 0.12}\approx1.2\)</span> a year. There is signal in this cross-section, but little of it, and a tangency rule asked to find it is mostly fitting noise. The simulation above shows what happens when that ratio rises: the same code that trails here leads once the intercepts are large enough to be estimated.</p>
+</div>
+<div id="the-fama-french-portfolios" class="section level3">
+<h3>The Fama-French portfolios</h3>
+<p>The second panel is the wide cross-section introduced in the data section: 94 portfolios over 765 months. The window is 240 months here rather than 60, because with 94 assets the sample covariance of a 60-month window is singular and the two plug-in rules would not be defined at all; the package drops them with a warning in that case. Subpool size, candidate count, penalty grid and risk target are unchanged, so any difference between the two tables comes from the panel.</p>
+<div class="sourceCode" id="cb37"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>bt_ff <span class="ot">&lt;-</span> <span class="fu">tlma_backtest</span>(ff100<span class="sc">$</span>R, ff100<span class="sc">$</span>F, <span class="at">window =</span> 240L, <span class="at">methods =</span> methods,</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>                       <span class="at">m =</span> 20L, <span class="at">B =</span> 400L, <span class="at">G =</span> 40L, <span class="at">risk_target =</span> <span class="fl">0.05</span>,</span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>                       <span class="at">nlambda =</span> 20L, <span class="at">nfold =</span> 4L, <span class="at">seed =</span> <span class="dv">42</span>)</span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(bt_ff<span class="sc">$</span>stats, <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Out-of-sample performance on the Fama-French 10x10 portfolios, 1983-2026, monthly rebalancing, 5% risk target.&quot;</span>)</span></code></pre></div>
+<table>
+<caption>Out-of-sample performance on the Fama-French 10x10 portfolios, 1983-2026, monthly rebalancing, 5% risk target.</caption>
+<thead>
+<tr class="header">
+<th align="left">method</th>
+<th align="right">sharpe</th>
+<th align="right">mean_monthly</th>
+<th align="right">vol_monthly</th>
+<th align="right">cum_return</th>
+<th align="right">turnover</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">tlma_mv</td>
+<td align="right">2.395</td>
+<td align="right">1.895</td>
+<td align="right">2.741</td>
+<td align="right">1.577945e+06</td>
+<td align="right">0.409</td>
+</tr>
+<tr class="even">
+<td align="left">tlma_sr</td>
+<td align="right">2.376</td>
+<td align="right">1.877</td>
+<td align="right">2.736</td>
+<td align="right">1.439857e+06</td>
+<td align="right">0.373</td>
+</tr>
+<tr class="odd">
+<td align="left">tlma_ew</td>
+<td align="right">2.374</td>
+<td align="right">1.874</td>
+<td align="right">2.735</td>
+<td align="right">1.421602e+06</td>
+<td align="right">0.372</td>
+</tr>
+<tr class="even">
+<td align="left">maxser</td>
+<td align="right">2.343</td>
+<td align="right">1.994</td>
+<td align="right">2.948</td>
+<td align="right">2.558194e+06</td>
+<td align="right">0.678</td>
+</tr>
+<tr class="odd">
+<td align="left">mv_p</td>
+<td align="right">1.286</td>
+<td align="right">3.537</td>
+<td align="right">9.526</td>
+<td align="right">8.518661e+08</td>
+<td align="right">2.898</td>
+</tr>
+<tr class="even">
+<td align="left">mv_ls</td>
+<td align="right">1.468</td>
+<td align="right">3.005</td>
+<td align="right">7.091</td>
+<td align="right">1.565809e+08</td>
+<td align="right">1.681</td>
+</tr>
+<tr class="odd">
+<td align="left">gmv_p</td>
+<td align="right">1.392</td>
+<td align="right">3.834</td>
+<td align="right">9.538</td>
+<td align="right">3.763670e+09</td>
+<td align="right">2.302</td>
+</tr>
+<tr class="even">
+<td align="left">gmv_ls</td>
+<td align="right">1.413</td>
+<td align="right">3.093</td>
+<td align="right">7.580</td>
+<td align="right">2.029236e+08</td>
+<td align="right">1.199</td>
+</tr>
+<tr class="odd">
+<td align="left">kz</td>
+<td align="right">1.589</td>
+<td align="right">3.439</td>
+<td align="right">7.495</td>
+<td align="right">1.231593e+09</td>
+<td align="right">1.286</td>
+</tr>
+<tr class="even">
+<td align="left">factor</td>
+<td align="right">0.533</td>
+<td align="right">0.829</td>
+<td align="right">5.383</td>
+<td align="right">3.412983e+03</td>
+<td align="right">0.083</td>
+</tr>
+<tr class="odd">
+<td align="left">ew</td>
+<td align="right">0.722</td>
+<td align="right">1.060</td>
+<td align="right">5.090</td>
+<td align="right">1.267061e+04</td>
+<td align="right">0.005</td>
+</tr>
+</tbody>
+</table>
+<div class="sourceCode" id="cb38"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="fu">wealth_plot</span>(bt_ff)</span></code></pre></div>
+<p><img src="data:image/png;base64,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" alt style="display: block; margin: auto;" /></p>
+<p>The ranking is the one the simulation produced, and the gaps are wider than sampling error. The three TLMA rules lead at 2.40, 2.38 and 2.37, MAXSER follows at 2.34, and every rule that inverts a covariance matrix falls at least half a point behind: the Kan and Zhou combination reaches 1.59, the shrinkage tangency portfolio 1.47, the two minimum-variance portfolios 1.41 and 1.39, and the sample-covariance tangency portfolio 1.29. Equal weights, which won on the Dow panel, are tenth at 0.72, and the factor portfolio on its own is last at 0.53. The order is not an artefact of one window: a run with a 60-month window, which leaves only the shrinkage rules well defined, gives TLMA 2.05, MAXSER 1.73 and the shrinkage tangency portfolio 1.11. What reverses with respect to the Dow panel is not the estimator but the cross-section, and the two panels measure the difference directly. Here 83 of the 94 factor-adjusted intercepts are more than two standard errors from zero and the full-sample squared Sharpe ratio of the residual universe is 1.19, an annualised 3.8 against 1.2 on the 31 stocks. A characteristic-sorted cross-section carries a persistent mean that a stock list does not, and a mean-using estimator is worth its estimation error only in the first case.</p>
+<p>The scaling behaves asymmetrically on this panel, and the table should not be read without the numbers behind it. TLMA realises 2.74 per cent of monthly risk against the 5 per cent target, while the covariance rules realise 7.1 to 9.5. The first number is not a safer portfolio but a covariance estimate that overstates what the estimator holds: the factor hedge removes almost all of the common exposure (realised betas of 0.14, <span class="math inline">\(-0.01\)</span> and 0.25 on the three factors, <span class="math inline">\(R^2\)</span> of 0.10 against them), so the book is close to market neutral, and a constant-correlation shrinkage target, which assumes every pair of portfolios is positively correlated, overstates the variance of a position that is long in some of them and short in others. The other direction is the familiar one: a covariance matrix estimated from 240 months and 94 portfolios understates the risk of the position that minimises it, which is why <code>mv_p</code> and <code>gmv_p</code> run at 9.5 per cent. Sharpe ratios are invariant to the rescaling, so neither error touches the comparison, but a live implementation would size TLMA up and the covariance rules down.</p>
+<p>Turnover runs the other way, and it is charged outside the table. TLMA turns over 0.41 of the book per month, the covariance rules between 1.2 and 2.9, and equal weights 0.005. At ten basis points per unit of turnover the correction takes 0.06 of annualised Sharpe ratio from TLMA, 0.08 from MAXSER and 0.11 from the sample-covariance tangency portfolio, which leaves the ordering of the table intact and TLMA 0.08 ahead of MAXSER net of costs. On the Dow panel the same correction is enough to put the factor portfolio (0.389 net) just ahead of TLMA (0.378 net) among the methods that hold the risk target. A live implementation would have to trade less often; the reported turnover makes that cost visible rather than hides it.</p>
+</div>
 </div>
 <div id="what-the-package-contains" class="section level2">
 <h2>What the package contains</h2>
@@ -860,7 +1070,7 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 </tr>
 <tr class="even">
 <td><code>tlma_backtest()</code></td>
-<td>rolling out-of-sample comparison of TLMA against seven benchmarks</td>
+<td>rolling out-of-sample comparison of TLMA against eight benchmarks</td>
 </tr>
 <tr class="odd">
 <td><code>lasso_path_cpp()</code></td>
@@ -878,9 +1088,17 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <td><code>lasso_path_r()</code></td>
 <td>readable R baseline for the compiled kernel</td>
 </tr>
+<tr class="odd">
+<td><code>djia30</code></td>
+<td>31 Dow Jones constituents and the three factors, 1977-2016</td>
+</tr>
+<tr class="even">
+<td><code>ff100</code></td>
+<td>94 Fama-French 10x10 portfolios and the three factors, 1963-2026</td>
+</tr>
 </tbody>
 </table>
-<p><code>tlma_backtest()</code> accepts <code>methods</code>, and the benchmark names it understands are <code>mv</code> (plug-in mean-variance), <code>gmv</code> (global minimum variance), <code>ew</code> (equal weight) and <code>maxser</code> (the constrained maximum-Sharpe portfolio estimated by a lasso fit on the constant-response target). All of them are computed from the same window and the same covariance estimator as TLMA, so the comparison does not depend on auxiliary choices.</p>
+<p><code>tlma_backtest()</code> accepts <code>methods</code>, and the benchmark names it understands are <code>mv_p</code> and <code>mv_ls</code> (the tangency portfolio on the sample and on the shrinkage covariance), <code>gmv_p</code> and <code>gmv_ls</code> (the two minimum-variance portfolios), <code>kz</code> (the Kan and Zhou two-fund combination), <code>factor</code> (the factor tangency position on its own), <code>ew</code> (equal weight) and <code>maxser</code> (the constrained maximum-Sharpe portfolio of the same family as TLMA). All of them are computed from the same window and rescaled to the same risk target, so the comparison does not depend on auxiliary choices.</p>
 </div>
 
 

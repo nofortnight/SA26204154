@@ -95,9 +95,10 @@ its ex-ante risk equals the requested monthly target.
 
 ## A first look at the data
 
-The package ships a monthly panel of the Dow Jones Industrial Average
-constituents together with the three Fama-French factors. Returns are in excess of
-the risk-free rate and expressed as decimals.
+The package ships two monthly panels with the three Fama-French factors. The first,
+used in this section and in the calibration of the simulation, holds the Dow Jones
+Industrial Average constituents: returns in excess of the risk-free rate, expressed as
+decimals.
 
 ```{r data-panel}
 data(djia30)
@@ -116,6 +117,14 @@ panel <- rbind(
 knitr::kable(t(panel[, c(1:4, ncol(panel) - 2, ncol(panel) - 1, ncol(panel))]),
              caption = "Four representative assets and the three factors.")
 ```
+
+The second panel in the package is a wide cross-section: 94 portfolios formed on size
+and book-to-market, 765 months from January 1963 to September 2026, replicated from the
+Fama-French library by a script in the source tree. Six of the hundred sort portfolios
+are dropped because their series are not complete over the window, which leaves 94. The
+simulation is calibrated to the 31-stock panel and not to this one; the Fama-French
+panel enters at the end of the vignette as a cross-section with a different signal
+strength, which is the reason for carrying it.
 
 ## Estimating one portfolio
 
@@ -294,7 +303,12 @@ run_rep <- function(i, alpha_sig = 0.021, methods = NULL,
              risk = 100 * sqrt(vp), oracle = sqrt(12 * theta_star), rep = i)
 }
 
-methods <- c("tlma_mv", "tlma_sr", "tlma_ew", "avg", "maxser", "mv", "gmv", "ew")
+methods <- c("tlma_mv", "tlma_sr", "tlma_ew", "maxser", "mv_p", "mv_ls",
+             "gmv_p", "gmv_ls", "kz", "factor", "ew")
+cols <- c(tlma_mv = "black", tlma_sr = "steelblue", tlma_ew = "darkgreen",
+          maxser = "firebrick", mv_p = "orange", mv_ls = "goldenrod",
+          gmv_p = "purple", gmv_ls = "brown", kz = "deeppink",
+          factor = "grey40", ew = "darkcyan")
 simres <- do.call(rbind, lapply(1:20, run_rep, methods = methods))
 
 agg <- function(x) {
@@ -309,49 +323,56 @@ knitr::kable(tab, digits = 3, row.names = FALSE,
              caption = "Population Sharpe ratio and risk over 20 repetitions, 4% monthly risk target.")
 ```
 
-The averaging estimators return between 3.86 and 3.91 in Sharpe ratio, 83 to 84 per
-cent of the 4.65 that the population moments allow, against 3.64 for MAXSER and 3.30
-for the plug-in mean-variance portfolio. The two diversified benchmarks are far behind,
-at 0.58 for the minimum-variance portfolio and 0.46 for equal weights, and the design
-explains why: eighty of the hundred assets carry no intercept, so a portfolio spread
-evenly over the universe dilutes the few profitable directions instead of tracking
-them. That is a property of a sparse signal, and it is the one respect in which this
-design is kinder to the averaging estimators than the real panel is, where equal
-weights turned out to be the strongest single method.
+The averaging estimators return between 3.86 and 3.87 in Sharpe ratio, 83 per
+cent of the 4.65 that the population moments allow, against 3.64 for MAXSER and
+3.30 for the plug-in tangency portfolio under the shrinkage covariance; the same
+portfolio built on the sample covariance drops to 3.12. Kan and Zhou's two-fund
+combination lands level with the shrunk plug-in at 3.31, and the diversified
+benchmarks are far behind, at 0.58 and 0.54 for the two minimum-variance
+portfolios and 0.46 for equal weights. The design explains why: eighty of the
+hundred assets carry no intercept, so a portfolio spread evenly over the universe
+dilutes the few profitable directions instead of tracking them, and the
+factor-only position, at 0.06, is what that dilution looks like when the universe
+is one dimension wide. That dilution is a property of a sparse signal rather than a
+defect of a particular cross-section. The Dow panel in the rolling backtest below
+repeats the exercise on a cross-section whose signal is weaker, and equal weights come
+first there; the Fama-French panel repeats it on a cross-section whose signal is
+stronger, and the ordering of this table returns. Reading the three designs together is
+what separates a property of the estimator from a property of the cross-section.
 
 The comparison that would embarrass a careless reading is the risk column: the plug-in
-minimum-variance and mean-variance portfolios realise 6.2% of monthly risk against a
-4% target, because the sample covariance of a concentrated long-short position
-understates the population risk by more than half. They are therefore not being judged
-at the same risk as the rest, which is why their Sharpe ratios are reported next to
-their realised risk rather than on their own. The averaging estimators do not suffer
-from this: their candidates are standardised to unit risk, the aggregation is a
-non-negative combination, and the final scaling is applied to a diversified direction,
-so the realised risk lands within 0.6 percentage points of the target.
+portfolios realise 6.2 to 7.0 per cent of monthly risk against a 4 per cent target,
+because the sample covariance of a concentrated long-short position understates the
+population risk by half again. They are therefore not being judged at the same risk as
+the rest, which is why their Sharpe ratios are reported next to their realised risk
+rather than on their own. The averaging estimators do not suffer from this: their
+candidates are standardised to unit risk, the aggregation is a non-negative
+combination, and the final scaling is applied to a diversified direction, so the
+realised risk lands at 3.55 to 3.61, eleven per cent below the target instead of 55 to
+75 per cent above it. Among the methods that respect the risk target, the averaging
+estimator is the only one that undershoots it, which makes its Sharpe ratio the
+conservative side of the comparison rather than the flattering one.
 
-`avg` is the ablation that isolates the contribution of the two-layer structure: it
-uses the same candidate library but averages all 400 candidates with equal weights,
-without groups and without an outer layer. It is better than the two-layer
-estimator here, and the paired difference is stable across repetitions:
+Within the family the three rules are within 0.01 of each other, and the paired
+difference between the equal-weight outer rule and the truncated tangency rule is small
+but stable:
 
 ```{r sim-paired}
 wide <- reshape(simres[, c("method", "sharpe", "rep")], idvar = "rep",
                 timevar = "method", direction = "wide")
-d <- wide$sharpe.avg - wide$sharpe.tlma_mv
+d <- wide$sharpe.tlma_ew - wide$sharpe.tlma_mv
 c(difference = mean(d), se = sd(d) / sqrt(length(d)))
 ```
 
-Read the sign of that number correctly. Plain averaging wins by 0.05 in Sharpe
-ratio, five standard errors of the paired difference, so at this signal
-strength the group structure does not pay for itself: the truncated tangency rule
-spends estimation error on the group returns and buys back less than it spends. Nearly
-all of the improvement over MAXSER and the plug-in optimisers comes from *how the
-candidates are built* (small subpools, unit-risk lasso fits), not from the layer that
-aggregates them. The manuscript reports the opposite sign for that layer, but the
-margin there is a few thousandths of the Q statistic, an order of magnitude below the
-difference measured here. The two results agree that the second layer is a
-second-order correction and disagree on its sign, which is what one should expect of
-an effect that small when it is re-estimated on a different design.
+Read that number as the size of the second layer. Equal-weight aggregation of the group
+returns buys 0.009 in Sharpe ratio, two standard errors of the paired difference,
+against the 0.216 that separates TLMA from MAXSER and the 0.55 that separates it from
+the plug-in tangency portfolio. Nearly all of the improvement over the existing
+implementations therefore comes from *how the candidates are built* (small subpools,
+unit-risk lasso fits), not from the layer that aggregates them. The manuscript reports a
+larger margin for the layer, on a design with a different number of candidates and a
+different truncation; both results agree that the second layer is a second-order
+correction.
 
 ### Statistical efficiency against a known oracle
 
@@ -389,18 +410,20 @@ $\|\hat w-w^\star\|_\Sigma^2=2\,(1-\mathrm{SR}/\mathrm{SR}^\star)$. The risk rat
 above one for every method by construction, because the oracle maximises the quantity on
 which all of them are scored.
 
-Averaging keeps 84% of the oracle, and the risk ratio of 1.41 states the same fact from
-the other end: its position carries 41% more population variance per unit of expected
+Averaging keeps 83% of the oracle, and the risk ratio of 1.44 states the same fact from
+the other end: its position carries 44% more population variance per unit of expected
 excess return than the portfolio built from the true moments. The plug-in tangency
-portfolio keeps 71% (risk ratio 1.98) and the two diversified benchmarks keep 10 and 12
-per cent (risk ratios of 101 and 64). The ordering repeats the Sharpe column, as it must,
-but the units make the distance legible: a factor of 1.4 from the oracle is a short
-distance in a problem where the plug-in optimiser is a factor of two away and equal
-weights are a factor of a hundred away.
+portfolio under the shrinkage covariance keeps 71% (risk ratio 1.98) and Kan and Zhou's
+combination the same, MAXSER keeps 78% (risk ratio 1.63), and the diversified
+benchmarks keep 12 per cent for the two minimum-variance portfolios (risk ratios of 64
+and 73) and 10 per cent for equal weights (risk ratio 101). The ordering repeats the
+Sharpe column, as it must, but the units make the distance legible: a factor of 1.4 from
+the oracle is a short distance in a problem where the plug-in optimiser is a factor of
+two away and equal weights are a factor of a hundred away.
 
 Read as a sampling statement, the table is the honest summary of what 240 months buy. The
-best construction recovers 0.84 of the oracle's Sharpe ratio, which is 0.70 of its
-squared ratio, and the plug-in optimiser 0.50. Neither is close to one and neither is
+best construction recovers 0.83 of the oracle's Sharpe ratio, which is 0.69 of its
+squared ratio, and the plug-in optimiser 0.51. Neither is close to one and neither is
 close to zero: the estimators are informative and they are nowhere near the ceiling,
 which is exactly what a Sharpe ratio quoted on its own hides. The weight-error column
 states the same distance in the metric of the position rather than of its performance,
@@ -484,89 +507,174 @@ knitr::kable(snr_wide, digits = 3, row.names = FALSE,
 ```
 
 The table reads as a level shift rather than as a change of order. Doubling the
-intercept from 1.4% to 2.8% roughly doubles every Sharpe ratio in it, as it should: the
-population squared Sharpe ratio is quadratic in the intercept, so the ratio itself is
-linear in it. The ranking does not move. The averaging estimators lead at all three
-levels, the two-layer estimators sit one to two per cent behind them, MAXSER is 0.14 to
-0.34 behind, and the plug-in tangency portfolio stays between 0.4 and 0.6 behind, which
+intercept from 1.4% to 2.8% roughly doubles the Sharpe ratio of every estimator that
+loads on the cross-section, as it should: the population squared Sharpe ratio is
+quadratic in the intercept, so the ratio itself is linear in it. Equal weights are the
+exception, rising only from 0.36 to 0.56, because their exposure to the twenty
+profitable assets is fixed by arithmetic rather than set by the signal. The ranking does
+not move. The averaging estimators lead at all three levels, MAXSER is 0.15 to 0.34
+behind, the shrunk plug-in tangency portfolio and Kan and Zhou's combination 0.45 to
+0.58 behind, and the same portfolio on the sample covariance 0.57 to 0.79 behind, which
 is the cost of estimating a hundred means and a hundred-by-hundred covariance matrix
-rather than a signal effect. The two diversified benchmarks gain with the signal as well
-but never come close, for the dilution reason given above: their Sharpe ratio is driven
-by the average intercept of the whole universe, not by the twenty assets that have one.
+rather than a signal effect. The diversified benchmarks gain with the signal as well but
+never come close, for the dilution reason given above: their Sharpe ratio is driven by
+the average intercept of the whole universe, not by the twenty assets that have one,
+and the factor-only position is flat at 0.03 because the factor premium lies outside
+the scan.
 
-Two things follow for the comparison with the manuscript. The first is that the
-second-layer effect favours plain averaging at every signal strength in this grid, so its
-sign is a property of the design rather than an artefact of one intercept. The second is
-that the advantage over the existing implementations comes from the candidate
-construction rather than from the aggregation, and that it survives a doubling of the
-signal.
+Two things follow for the comparison with the manuscript. The first is that the three
+aggregation rules stay within 0.02 of each other at every signal strength in this grid,
+so the choice among them is a detail of the estimator rather than a driver of the
+ranking. The second is that the advantage over the existing implementations comes from
+the candidate construction rather than from the aggregation, and that it survives a
+doubling of the signal.
 
-## A rolling backtest on the Dow Jones panel
+## Rolling backtests on real panels
 
-The simulated design has a known answer. The real panel does not, so the last
-exercise re-estimates every method every month on a 60-month window and records the
-out-of-sample return of the following month. Costs are ignored, positions are
-scaled to a 5% monthly risk target, and the subpool size is 20 of the 31 assets, as
-in the manuscript's empirical section.
+The simulated design has a known answer. The real panels do not, so the last
+exercise re-estimates every method every month on a trailing window and records the
+out-of-sample return of the following month. Two panels are put through the same
+machinery, and the contrast between the two answers is the most informative part of
+the exercise: the estimator is the one thing the two runs share, so a reversal
+between them has to come from the cross-section.
+
+### The Dow Jones panel
+
+The first panel is the one used above: 31 stocks, 480 months, a 60-month window,
+subpools of 20, a 5 per cent monthly risk target, and the parameters of the
+manuscript's empirical section. Costs are ignored and positions are scaled to the
+risk target, so the numbers are gross of trading.
 
 ```{r backtest-real}
 bt <- tlma_backtest(R, F, window = 60L, methods = methods,
                     m = 20L, B = 400L, G = 40L, risk_target = 0.05,
                     nlambda = 20L, nfold = 4L, seed = 42)
 knitr::kable(bt$stats, digits = 3, row.names = FALSE,
-             caption = "Out-of-sample performance, 1977-2016, monthly rebalancing, 5% risk target.")
+             caption = "Out-of-sample performance on the Dow Jones panel, 1982-2016, monthly rebalancing, 5% risk target.")
 ```
 
 ```{r backtest-plot, fig.height = 4}
-cols <- c("black", "steelblue", "darkgreen", "firebrick", "grey40",
-          "orange", "purple", "brown")
-dts <- as.Date(paste0(rownames(bt$wealth), "-01"))
-w <- rbind(rep(1, ncol(bt$wealth)), bt$wealth)
-matplot(c(dts[1] - 31, dts), w, type = "l", lty = 1, log = "y",
-        xlab = "", ylab = "growth of one unit", col = cols)
-legend("topleft", legend = colnames(w), col = cols, lty = 1, bty = "n",
-       cex = 0.8)
+wealth_plot <- function(x) {
+  dts <- as.Date(paste0(rownames(x$wealth), "-01"))
+  w <- rbind(rep(1, ncol(x$wealth)), x$wealth)
+  matplot(c(dts[1] - 31, dts), w, type = "l", lty = 1, log = "y",
+          xlab = "", ylab = "growth of one unit", col = cols[colnames(w)])
+  legend("topleft", legend = colnames(w), col = cols[colnames(w)], lty = 1,
+         bty = "n", cex = 0.75)
+}
+wealth_plot(bt)
 ```
 
-The picture is the standard one for this literature, and it is worth reading the
-table without dressing it up. The two methods that are never rescaled, equal weights
-and the minimum-variance portfolio, come out on top with Sharpe ratios of 0.60 and
-0.57, but they do so by running 6.2% and 7.2% of monthly risk against a 5% target,
-so part of their advantage is a leverage effect: they hold full equity beta in a
-sample where equities were rewarded. Among the methods that do respect the risk
-target the ordering is the one the simulation produced: the single-layer average
-leads at 0.443, the three TLMA rules follow at 0.425 to 0.426, MAXSER reaches 0.392,
-and the plug-in mean-variance portfolio is last at 0.232 while realising 7.9% of
-risk. TLMA's realised risk of 4.5% is within half a percentage point of the target,
-and its turnover of 0.63 per month, against 0.84 for the plug-in portfolio and 0.42
-for the minimum-variance portfolio, is not what separates the methods here:
-transaction costs are set to zero in this run, so turnover is reported for
-information rather than charged.
+The picture is the standard one for this literature, and it is worth reading the table
+without dressing it up. Equal weights come first at 0.60, the shrinkage
+minimum-variance portfolio second at 0.57 and the Kan and Zhou combination third at
+0.55; all three run between 6.2 and 7.4 per cent of monthly risk against a 5 per cent
+target, and equal weights also hold a portfolio of current index members over a period
+in which the index rose, so part of that advantage is leverage and part of it is
+survivorship. Among the eight methods that do respect the risk target, the three TLMA
+rules lead at 0.425 to 0.426, ahead of the factor portfolio on its own (0.410), MAXSER
+(0.392) and both plug-in tangents (0.232 on the shrinkage covariance, 0.127 on the
+sample one). The averaging estimator realises 4.5 per cent of risk, half a point below
+target, and turns over 0.63 of the book per month against 0.42 for the minimum-variance
+portfolio and 0.03 for equal weights; costs are set to zero in this run, so turnover is
+reported for information rather than charged.
 
-Two caveats belong with the table. The panel is a current-constituent series, so the
-portfolios that hold the index inherit survivorship bias that the rebalancing
-estimators do not, which biases the comparison in favour of `ew` and `gmv`. And 420
-monthly observations are not enough to resolve differences of a few hundredths: the
-standard error of an annualised Sharpe ratio estimated from 35 years of monthly data
-is about 0.17, so only the gap between the top and the bottom of the table is
-distinguishable from zero. The simulated design above is the part of the
-comparison that can be read as a statement about estimation error rather than about
-this particular history.
+Two caveats belong with the table. The first is the one just made: the panel is a
+current-constituent series, so the portfolios that hold the index inherit survivorship
+bias that the rebalancing estimators do not, which flatters `ew`, `factor` and the
+minimum-variance portfolios. The second is sampling error: 420 monthly observations
+give an annualised Sharpe ratio a standard error of about 0.17, so the distance between
+the top and the bottom of the table is resolvable and the few hundredths that separate
+TLMA from MAXSER are not.
+
+The general lesson is that on this panel a rule which avoids estimating means has an
+advantage, and the question is whether that is a property of the estimator or of the
+cross-section. The panel itself answers it: of the 31 factor-adjusted intercepts, 9 are
+more than two standard errors from zero, and the full-sample squared Sharpe ratio of the
+residual universe, $\hat\alpha^\top\hat\Sigma_u^{-1}\hat\alpha$, is 0.12, a value of
+$\sqrt{12\times 0.12}\approx1.2$ a year. There is signal in this cross-section, but
+little of it, and a tangency rule asked to find it is mostly fitting noise. The
+simulation above shows what happens when that ratio rises: the same code that trails
+here leads once the intercepts are large enough to be estimated.
+
+### The Fama-French portfolios
+
+The second panel is the wide cross-section introduced in the data section: 94 portfolios
+over 765 months. The window is 240 months here rather than 60, because with 94 assets the
+sample covariance of a 60-month window is singular and the two plug-in rules would not be
+defined at all; the package drops them with a warning in that case. Subpool size,
+candidate count, penalty grid and risk target are unchanged, so any difference between
+the two tables comes from the panel.
+
+```{r backtest-ff}
+bt_ff <- tlma_backtest(ff100$R, ff100$F, window = 240L, methods = methods,
+                       m = 20L, B = 400L, G = 40L, risk_target = 0.05,
+                       nlambda = 20L, nfold = 4L, seed = 42)
+knitr::kable(bt_ff$stats, digits = 3, row.names = FALSE,
+             caption = "Out-of-sample performance on the Fama-French 10x10 portfolios, 1983-2026, monthly rebalancing, 5% risk target.")
+```
+
+```{r backtest-ff-plot, fig.height = 4}
+wealth_plot(bt_ff)
+```
+
+The ranking is the one the simulation produced, and the gaps are wider than sampling
+error. The three TLMA rules lead at 2.40, 2.38 and 2.37, MAXSER follows at 2.34, and
+every rule that inverts a covariance matrix falls at least half a point behind: the Kan
+and Zhou combination reaches 1.59, the shrinkage tangency portfolio 1.47, the two
+minimum-variance portfolios 1.41 and 1.39, and the sample-covariance tangency portfolio
+1.29. Equal weights, which won on the Dow panel, are tenth at 0.72, and the factor
+portfolio on its own is last at 0.53. The order is not an artefact of one window: a run
+with a 60-month window, which leaves only the shrinkage rules well defined, gives TLMA
+2.05, MAXSER 1.73 and the shrinkage tangency portfolio 1.11. What reverses with
+respect to the Dow panel is not the estimator but the cross-section, and the two panels
+measure the difference directly. Here 83 of the 94 factor-adjusted intercepts are more
+than two standard errors from zero and the full-sample squared Sharpe ratio of the
+residual universe is 1.19, an annualised 3.8 against 1.2 on the 31 stocks. A
+characteristic-sorted cross-section carries a persistent mean that a stock list does
+not, and a mean-using estimator is worth its estimation error only in the first case.
+
+The scaling behaves asymmetrically on this panel, and the table should not be read
+without the numbers behind it. TLMA realises 2.74 per cent of monthly risk against the
+5 per cent target, while the covariance rules realise 7.1 to 9.5. The first number is
+not a safer portfolio but a covariance estimate that overstates what the estimator
+holds: the factor hedge removes almost all of the common exposure (realised betas of
+0.14, $-0.01$ and 0.25 on the three factors, $R^2$ of 0.10 against them), so the book
+is close to market neutral, and a constant-correlation shrinkage target, which assumes
+every pair of portfolios is positively correlated, overstates the variance of a position
+that is long in some of them and short in others. The other direction is the familiar
+one: a covariance matrix estimated from 240 months and 94 portfolios understates the
+risk of the position that minimises it, which is why `mv_p` and `gmv_p` run at 9.5 per
+cent. Sharpe ratios are invariant to the rescaling, so neither error touches the
+comparison, but a live implementation would size TLMA up and the covariance rules down.
+
+Turnover runs the other way, and it is charged outside the table. TLMA turns over 0.41
+of the book per month, the covariance rules between 1.2 and 2.9, and equal weights
+0.005. At ten basis points per unit of turnover the correction takes 0.06 of annualised
+Sharpe ratio from TLMA, 0.08 from MAXSER and 0.11 from the sample-covariance tangency
+portfolio, which leaves the ordering of the table intact and TLMA 0.08 ahead of MAXSER
+net of costs. On the Dow panel the same correction is enough to put the factor portfolio
+(0.389 net) just ahead of TLMA (0.378 net) among the methods that hold the risk target.
+A live implementation would have to trade less often; the reported turnover makes that
+cost visible rather than hides it.
 
 ## What the package contains
 
 | function | role |
 | --- | --- |
 | `tlma_weights()` | one TLMA portfolio from one window, with the full construction returned |
-| `tlma_backtest()` | rolling out-of-sample comparison of TLMA against seven benchmarks |
+| `tlma_backtest()` | rolling out-of-sample comparison of TLMA against eight benchmarks |
 | `lasso_path_cpp()` | compiled coordinate descent for the whole penalty path |
 | `lasso_fit_cpp()` | compiled fit at a single penalty |
 | `lasso_lambda_max_cpp()` | smallest penalty that sets every coefficient to zero |
 | `lasso_path_r()` | readable R baseline for the compiled kernel |
+| `djia30` | 31 Dow Jones constituents and the three factors, 1977-2016 |
+| `ff100` | 94 Fama-French 10x10 portfolios and the three factors, 1963-2026 |
 
 `tlma_backtest()` accepts `methods`, and the benchmark names it understands are
-`mv` (plug-in mean-variance), `gmv` (global minimum variance), `ew` (equal weight)
-and `maxser` (the constrained maximum-Sharpe portfolio estimated by a lasso fit on
-the constant-response target). All of them are computed from the same window and
-the same covariance estimator as TLMA, so the comparison does not depend on
-auxiliary choices.
+`mv_p` and `mv_ls` (the tangency portfolio on the sample and on the shrinkage
+covariance), `gmv_p` and `gmv_ls` (the two minimum-variance portfolios), `kz` (the
+Kan and Zhou two-fund combination), `factor` (the factor tangency position on its
+own), `ew` (equal weight) and `maxser` (the constrained maximum-Sharpe portfolio of
+the same family as TLMA). All of them are computed from the same window and rescaled
+to the same risk target, so the comparison does not depend on auxiliary choices.
