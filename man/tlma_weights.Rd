@@ -103,9 +103,9 @@ The constant-response lasso solves
 \deqn{\hat\beta_S = \arg\min_{\beta} \frac{1}{2T}\|r_c \mathbf{1} - R_S\beta\|_2^2 + \lambda\|\beta\|_1}
 on the subpool \eqn{S} of size \eqn{m}, where the constant
 \eqn{r_c = (1+\theta)/\sqrt{\theta}} is built from the ex-ante squared Sharpe
-ratio \eqn{\theta = \mu^\top \Sigma^{-1} \mu} of the training panel. Because
-every candidate is afterwards rescaled to unit risk, the level of \eqn{r_c}
-only interacts with the penalty through the sparsity of the solution.
+ratio \eqn{\theta = \mu^\top \Sigma^{-1} \mu} of the training panel. Every
+candidate is rescaled to unit risk afterwards, so the level of \eqn{r_c}
+enters only through the sparsity of the solution.
 }
 \examples{
 set.seed(2)
@@ -116,5 +116,5 @@ fit$layer_weights
 
 }
 \seealso{
-[tlma_backtest()], [lasso_path_cpp()]
+\code{\link{tlma_backtest}()}, \code{\link{lasso_path_cpp}()}
 }

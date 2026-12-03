@@ -64,14 +64,12 @@ A prebuilt copy of both vignettes is also in `inst/doc/`.
 `djia30` is a monthly panel of the thirty Dow Jones Industrial Average constituents
 over January 1977 to December 2016, with returns in excess of the risk-free rate,
 together with the three Fama-French factors. Constituents are the current index
-members, so the series is subject to survivorship bias; the vignette states where
-that matters for the comparison.
+members, so the series is subject to survivorship bias.
 
 `ff100` is the wide-cross-section counterpart: the Fama-French 10x10 portfolios
 formed on market equity and book-to-market, 94 of the hundred, over January 1963
-to September 2026, with the three factors. It is the panel on which the two-layer
-estimator is measured against the classical rules in the second half of the
-empirical section, and it is the panel closest to the one the manuscript uses.
+to September 2026, with the three factors. It is the wide cross-section on which
+the two-layer estimator is measured against the classical rules.
 
 ## License
 

@@ -18,9 +18,8 @@ static inline double soft_threshold(double z, double g) {
 
 // One coordinate-descent sweep sequence for
 //   min_b  (1 / 2T) * || y - X b ||_2^2 + lambda * || b ||_1
-// with a warm start b.  X is not centred and no intercept is fitted: the
-// response of the constant-response lasso is a constant vector, so the
-// intercept is absorbed into the target itself.
+// with a warm start b. X is not centred and no intercept is fitted: the
+// constant response absorbs it.
 static NumericVector cd_solve(const NumericMatrix& X, const NumericVector& y,
                               double lambda, NumericVector b,
                               int max_iter, double tol) {
@@ -91,8 +90,8 @@ static double lambda_max(const NumericMatrix& X, const NumericVector& y) {
 //' Solves the penalised least-squares problem
 //' \deqn{\min_{\beta} \frac{1}{2T}\|y - X\beta\|_2^2 + \lambda\|\beta\|_1}
 //' along a decreasing sequence of penalties, using cyclic coordinate descent
-//' with warm starts. It is the computational kernel of [tlma_weights()] and
-//' the C++ counterpart of [lasso_path_r()].
+//' with warm starts. It is the computational kernel of \code{\link{tlma_weights}()} and
+//' the C++ counterpart of \code{\link{lasso_path_r}()}.
 //'
 //' @param X Numeric design matrix of dimension \eqn{T \times p}.
 //' @param y Numeric response vector of length \eqn{T}.
@@ -113,7 +112,7 @@ static double lambda_max(const NumericMatrix& X, const NumericVector& y) {
 //' fit <- lasso_path_cpp(X, y, c(0.2, 0.1, 0.05))
 //' round(fit, 3)
 //'
-//' @seealso [lasso_path_r()], [tlma_weights()]
+//' @seealso \code{\link{lasso_path_r}()}, \code{\link{tlma_weights}()}
 //' @export
 // [[Rcpp::export]]
 NumericMatrix lasso_path_cpp(NumericMatrix X, NumericVector y,
@@ -150,7 +149,7 @@ NumericMatrix lasso_path_cpp(NumericMatrix X, NumericVector y,
 //' Lasso fit at a single penalty (C++ implementation)
 //'
 //' Small wrapper around the coordinate-descent solver used by
-//' [tlma_weights()] and [tlma_backtest()] when the penalty is fixed and only
+//' \code{\link{tlma_weights}()} and \code{\link{tlma_backtest}()} when the penalty is fixed and only
 //' one solution is needed.
 //'
 //' @param X Numeric design matrix of dimension \eqn{T \times p}.
@@ -179,7 +178,7 @@ NumericVector lasso_fit_cpp(NumericMatrix X, NumericVector y,
 //'
 //' Returns \eqn{\max_j |x_j^\top y| / T}, the smallest penalty that shrinks
 //' every coordinate-descent coefficient to zero. It is used to build the
-//' penalty grid in [tlma_weights()].
+//' penalty grid in \code{\link{tlma_weights}()}.
 //'
 //' @param X Numeric design matrix of dimension \eqn{T \times p}.
 //' @param y Numeric response vector of length \eqn{T}.

@@ -24,12 +24,11 @@ A numeric matrix with \eqn{p} rows and one column per entry of
   `lambdas`, holding the coefficient vector at each penalty.
 }
 \description{
-Reference implementation in pure R of the penalised least-squares solver
+Pure R implementation of the penalised least-squares solver
 \deqn{\min_{\beta} \frac{1}{2T}\|y - X\beta\|_2^2 + \lambda\|\beta\|_1,}
 solved along a decreasing grid of penalties with warm starts. It returns the
-same quantities as [lasso_path_cpp()] and exists so that the cost of the
-compiled kernel can be measured against a readable baseline; see the
-package vignette for the timing comparison.
+same quantities as \code{\link{lasso_path_cpp}()} and is the baseline in the timing
+comparison of the package vignette.
 }
 \examples{
 set.seed(1)
@@ -40,5 +39,5 @@ round(fit, 3)
 
 }
 \seealso{
-[lasso_path_cpp()], [tlma_weights()]
+\code{\link{lasso_path_cpp}()}, \code{\link{tlma_weights}()}
 }

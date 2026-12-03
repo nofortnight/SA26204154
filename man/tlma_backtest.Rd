@@ -29,7 +29,7 @@ tlma_backtest(
 columns (assets).}
 
 \item{F}{Optional factor return matrix with \eqn{T} rows, passed on to
-[tlma_weights()]. When supplied, the TLMA and \code{"maxser"} positions
+\code{\link{tlma_weights}()}. When supplied, the TLMA and \code{"maxser"} positions
 carry the factor layer, the \code{"factor"} benchmark holds the
 factors only, and the remaining benchmarks stay stock-only.}
 
@@ -59,7 +59,7 @@ they are dropped from the run with a warning.}
 
 \item{lambda}{Lasso penalty; chosen internally when \code{NULL}.}
 
-\item{lambda_rule}{Penalty selection rule, as in [tlma_weights()].}
+\item{lambda_rule}{Penalty selection rule, as in \code{\link{tlma_weights}()}.}
 
 \item{relambda}{Fraction of the null penalty for the \code{"relative"} rule.}
 
@@ -107,5 +107,5 @@ bt$stats
 
 }
 \seealso{
-[tlma_weights()]
+\code{\link{tlma_weights}()}
 }

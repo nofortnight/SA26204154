@@ -347,10 +347,9 @@ MASS_ginv <- function(A) {
        risk = sqrt(as.numeric(crossprod(all, inp$Sig_all %*% all))))
 }
 
-# Adjusted estimator of psi^2, the squared slope of the asymptote to the ex
-# ante minimum-variance frontier, Kan and Zhou (2007). The correction involves
-# an incomplete beta function, evaluated here in logs so that it stays finite
-# at p = 94 and h = 240.
+# Adjusted psi^2, the squared slope of the asymptote to the ex ante
+# minimum-variance frontier (Kan and Zhou 2007). The incomplete-beta correction
+# is evaluated in logs, which keeps it finite at p = 94 and h = 240.
 .kz_psi_adj <- function(psi2, h, p) {
   if (!is.finite(psi2) || psi2 <= 0) return(0)
   a <- (p - 1) / 2
@@ -366,8 +365,8 @@ MASS_ginv <- function(A) {
 #   w = k3 * (g2 * Sigma^{-1} (mu - mu_g * 1) + mu_g * Sigma^{-1} 1),
 # where mu_g is the expected excess return of the global minimum-variance
 # portfolio, g2 = psi_a^2 / (psi_a^2 + p / h), and
-# k3 = (h - p - 1)(h - p - 4) / (h (h - 2)). No clipping or capping beyond the
-# two branches that leave the rule undefined (singular Sigma, h <= p + 4).
+# k3 = (h - p - 1)(h - p - 4) / (h (h - 2)). Degenerate cases (singular Sigma,
+# h <= p + 4) return equal weights.
 .kz_weights <- function(mu, Sigma, n_obs) {
   p <- length(mu)
   h <- n_obs
@@ -391,11 +390,9 @@ MASS_ginv <- function(A) {
 
 # Weights of a single stock-only benchmark at one rebalancing date.
 #
-# The "_p" variants use the sample covariance matrix, as in the classical
-# plug-in portfolio; the "_ls" variants use the same shrinkage estimate that
-# TLMA itself uses, so that the two sources of improvement can be told apart.
-# The Kan and Zhou rule is defined on the sample moments and keeps them, both
-# for the estimate and for the risk scaling that follows it.
+# The "_p" variants use the sample covariance matrix, the "_ls" variants the
+# shrinkage estimate that TLMA uses. The Kan and Zhou rule keeps the sample
+# moments for the estimate and for the risk scaling.
 .benchmark_weights <- function(inp, method, risk_target) {
   N <- ncol(inp$R)
   mu <- colMeans(inp$R)
@@ -452,12 +449,11 @@ MASS_ginv <- function(A) {
 
 #' Lasso solution path by coordinate descent (R implementation)
 #'
-#' Reference implementation in pure R of the penalised least-squares solver
+#' Pure R implementation of the penalised least-squares solver
 #' \deqn{\min_{\beta} \frac{1}{2T}\|y - X\beta\|_2^2 + \lambda\|\beta\|_1,}
 #' solved along a decreasing grid of penalties with warm starts. It returns the
-#' same quantities as [lasso_path_cpp()] and exists so that the cost of the
-#' compiled kernel can be measured against a readable baseline; see the
-#' package vignette for the timing comparison.
+#' same quantities as \code{\link{lasso_path_cpp}()} and is the baseline in the timing
+#' comparison of the package vignette.
 #'
 #' @param X Numeric design matrix of dimension \eqn{T \times p}.
 #' @param y Numeric response vector of length \eqn{T}.
@@ -477,7 +473,7 @@ MASS_ginv <- function(A) {
 #' fit <- lasso_path_r(X, y, c(0.2, 0.1, 0.05))
 #' round(fit, 3)
 #'
-#' @seealso [lasso_path_cpp()], [tlma_weights()]
+#' @seealso \code{\link{lasso_path_cpp}()}, \code{\link{tlma_weights}()}
 #' @export
 lasso_path_r <- function(X, y, lambdas, max_iter = 1000L, tol = 1e-7) {
   X <- as.matrix(X)
@@ -534,9 +530,9 @@ lasso_path_r <- function(X, y, lambdas, max_iter = 1000L, tol = 1e-7) {
 #' \deqn{\hat\beta_S = \arg\min_{\beta} \frac{1}{2T}\|r_c \mathbf{1} - R_S\beta\|_2^2 + \lambda\|\beta\|_1}
 #' on the subpool \eqn{S} of size \eqn{m}, where the constant
 #' \eqn{r_c = (1+\theta)/\sqrt{\theta}} is built from the ex-ante squared Sharpe
-#' ratio \eqn{\theta = \mu^\top \Sigma^{-1} \mu} of the training panel. Because
-#' every candidate is afterwards rescaled to unit risk, the level of \eqn{r_c}
-#' only interacts with the penalty through the sparsity of the solution.
+#' ratio \eqn{\theta = \mu^\top \Sigma^{-1} \mu} of the training panel. Every
+#' candidate is rescaled to unit risk afterwards, so the level of \eqn{r_c}
+#' enters only through the sparsity of the solution.
 #'
 #' @param R Numeric return matrix with \eqn{T} rows (periods) and \eqn{N}
 #'   columns (assets). Missing values are not allowed.
@@ -597,7 +593,7 @@ lasso_path_r <- function(X, y, lambdas, max_iter = 1000L, tol = 1e-7) {
 #' round(fit$weights, 3)
 #' fit$layer_weights
 #'
-#' @seealso [tlma_backtest()], [lasso_path_cpp()]
+#' @seealso \code{\link{tlma_backtest}()}, \code{\link{lasso_path_cpp}()}
 #' @export
 tlma_weights <- function(R, F = NULL, m = 10L, B = 100L, G = 10L,
                          rule = c("mv", "mv_sr", "mv_ew"),
@@ -657,7 +653,7 @@ tlma_weights <- function(R, F = NULL, m = 10L, B = 100L, G = 10L,
 #' @param R Numeric return matrix with \eqn{T} rows (periods) and \eqn{N}
 #'   columns (assets).
 #' @param F Optional factor return matrix with \eqn{T} rows, passed on to
-#'   [tlma_weights()]. When supplied, the TLMA and \code{"maxser"} positions
+#'   \code{\link{tlma_weights}()}. When supplied, the TLMA and \code{"maxser"} positions
 #'   carry the factor layer, the \code{"factor"} benchmark holds the
 #'   factors only, and the remaining benchmarks stay stock-only.
 #' @param window Number of past periods used for estimation at each date.
@@ -679,7 +675,7 @@ tlma_weights <- function(R, F = NULL, m = 10L, B = 100L, G = 10L,
 #' @param G Number of groups used in the outer layer.
 #' @param risk_target Target monthly risk to which every method is rescaled.
 #' @param lambda Lasso penalty; chosen internally when \code{NULL}.
-#' @param lambda_rule Penalty selection rule, as in [tlma_weights()].
+#' @param lambda_rule Penalty selection rule, as in \code{\link{tlma_weights}()}.
 #' @param relambda Fraction of the null penalty for the \code{"relative"} rule.
 #' @param nlambda Number of penalties on the cross-validation grid.
 #' @param nfold Number of cross-validation folds.
@@ -710,7 +706,7 @@ tlma_weights <- function(R, F = NULL, m = 10L, B = 100L, G = 10L,
 #' bt$stats
 #' }
 #'
-#' @seealso [tlma_weights()]
+#' @seealso \code{\link{tlma_weights}()}
 #' @export
 tlma_backtest <- function(R, F = NULL, window = 60L,
                           methods = c("tlma_mv", "tlma_sr", "tlma_ew",
