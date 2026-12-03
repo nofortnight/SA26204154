@@ -42,7 +42,7 @@ constant-response lasso of the same family; \code{"mv_p"} and
 \code{"mv_ls"} are the tangency portfolio built on the sample and on the
 shrinkage covariance; \code{"gmv_p"} and \code{"gmv_ls"} are the two
 minimum-variance portfolios; \code{"kz"} is the Kan and Zhou (2007)
-two-fund portfolio; \code{"factor"} holds the factor tangency position
+three-fund portfolio, estimated on the sample moments; \code{"factor"} holds the factor tangency position
 with no stock exposure; and \code{"ew"} is equal weight.
 The two plug-in rules \code{"mv_p"} and \code{"gmv_p"}
 invert the sample covariance and are only defined when

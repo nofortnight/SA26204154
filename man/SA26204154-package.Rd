@@ -14,8 +14,8 @@ group of candidates and a mean-variance, Sharpe-ratio or equal-weight rule
 across groups. The lasso kernel is written in C++ and exported through
 Rcpp; a pure R implementation of the same solver is provided for
 comparison. A rolling backtest function compares TLMA with classical
-benchmarks on the same return panel, and the package ships a monthly panel
-of Dow Jones constituents for illustration.
+benchmarks on the same return panel, and the package ships two monthly
+panels for illustration: Dow Jones constituents and Fama-French portfolios.
 }
 \seealso{
 Useful links:

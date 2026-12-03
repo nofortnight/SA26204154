@@ -347,37 +347,45 @@ MASS_ginv <- function(A) {
        risk = sqrt(as.numeric(crossprod(all, inp$Sig_all %*% all))))
 }
 
-# Kan and Zhou (2007) two-fund portfolio: a shrunk combination of the
-# tangency direction and the minimum-variance direction, both computed on the
-# shrinkage covariance. The coefficients are the ones in the paper for a
-# risk-aversion coefficient gamma, capped where the reference implementation
-# caps them.
-.kz_weights <- function(mu, Sigma, n_obs, gamma = 3) {
+# Adjusted estimator of psi^2, the squared slope of the asymptote to the ex
+# ante minimum-variance frontier, Kan and Zhou (2007). The correction involves
+# an incomplete beta function, evaluated here in logs so that it stays finite
+# at p = 94 and h = 240.
+.kz_psi_adj <- function(psi2, h, p) {
+  if (!is.finite(psi2) || psi2 <= 0) return(0)
+  a <- (p - 1) / 2
+  b <- (h - p + 1) / 2
+  lbx <- stats::pbeta(psi2 / (1 + psi2), a, b, log.p = TRUE) + lbeta(a, b)
+  ((h - p - 1) * psi2 - (p - 1)) / h +
+    2 * exp(((p - 1) / 2) * log(psi2) - ((h - 2) / 2) * log1p(psi2) - lbx) / h
+}
+
+# Kan and Zhou (2007) three-fund portfolio, with the coefficients of the paper
+# and the sample moments they are derived for: a combination of the tangency
+# direction and the minimum-variance direction,
+#   w = k3 * (g2 * Sigma^{-1} (mu - mu_g * 1) + mu_g * Sigma^{-1} 1),
+# where mu_g is the expected excess return of the global minimum-variance
+# portfolio, g2 = psi_a^2 / (psi_a^2 + p / h), and
+# k3 = (h - p - 1)(h - p - 4) / (h (h - 2)). No clipping or capping beyond the
+# two branches that leave the rule undefined (singular Sigma, h <= p + 4).
+.kz_weights <- function(mu, Sigma, n_obs) {
   p <- length(mu)
+  h <- n_obs
   ones <- rep(1, p)
-  ridge <- diag(1e-10, p)
-  Sinv1 <- tryCatch(as.numeric(solve(Sigma + ridge, ones)),
-                    error = function(e) as.numeric(MASS_ginv(Sigma) %*% ones))
-  Sinvmu <- tryCatch(as.numeric(solve(Sigma + ridge, mu)),
-                     error = function(e) as.numeric(MASS_ginv(Sigma) %*% mu))
-  A <- sum(ones * Sinv1)
-  B <- sum(ones * Sinvmu)
+  Sinv1 <- .mv_solve(ones, Sigma)
+  Sinvmu <- .mv_solve(mu, Sigma)
+  A <- sum(Sinv1)
+  B <- sum(Sinvmu)
   if (!is.finite(A) || abs(A) < 1e-12) return(rep(1 / p, p))
-  w_g <- Sinv1 / A
-  if (!is.finite(B) || abs(B) < 1e-12) return(w_g)
-  w_t <- Sinvmu / B
-  theta2 <- min(sum(mu * Sinvmu), 10)
-  psi2 <- max(theta2 - B^2 / A, 0)
-  shrink <- max((n_obs - p - 2) / max(n_obs - 2, 1), 0)
-  denom <- psi2 + p / n_obs
-  c1 <- shrink * (B / A) * (psi2 / denom) / gamma
-  c2 <- shrink * (p / A) / (denom * (1 + theta2)) / gamma
-  c1[!is.finite(c1)] <- 0
-  c2[!is.finite(c2)] <- 0
-  w <- c1 * w_t + c2 * w_g
-  total <- sum(w)
-  if (abs(total) <= 1e-6) w <- w_g
-  else if (abs(total) < 0.1) w <- w / total
+  mu_g <- B / A
+  theta2 <- sum(mu * Sinvmu)
+  psi2 <- theta2 - B^2 / A
+  k3 <- ((h - p - 1) * (h - p - 4)) / (h * (h - 2))
+  if (!is.finite(k3) || k3 <= 0) return(rep(1 / p, p))
+  psi_a <- .kz_psi_adj(psi2, h, p)
+  g2 <- if (psi_a > 0) psi_a / (psi_a + p / h) else 0
+  w <- k3 * (g2 * (Sinvmu - mu_g * Sinv1) + mu_g * Sinv1)
+  w[!is.finite(w)] <- 0
   w
 }
 
@@ -386,18 +394,20 @@ MASS_ginv <- function(A) {
 # The "_p" variants use the sample covariance matrix, as in the classical
 # plug-in portfolio; the "_ls" variants use the same shrinkage estimate that
 # TLMA itself uses, so that the two sources of improvement can be told apart.
+# The Kan and Zhou rule is defined on the sample moments and keeps them, both
+# for the estimate and for the risk scaling that follows it.
 .benchmark_weights <- function(inp, method, risk_target) {
   N <- ncol(inp$R)
   mu <- colMeans(inp$R)
   Sig_p <- stats::cov(inp$R)
-  Sig <- if (grepl("_p$", method)) Sig_p else inp$Sig_R
+  Sig <- if (grepl("_p$", method) || method == "kz") Sig_p else inp$Sig_R
   w <- switch(method,
     ew = rep(1 / N, N),
     mv_p = .mv_solve(mu, Sig_p),
     mv_ls = .mv_solve(mu, inp$Sig_R),
     gmv_p = .mv_solve(rep(1, N), Sig_p),
     gmv_ls = .mv_solve(rep(1, N), inp$Sig_R),
-    kz = .kz_weights(mu, inp$Sig_R, nrow(inp$R)),
+    kz = .kz_weights(mu, Sig_p, nrow(inp$R)),
     stop("unknown benchmark method: ", method)
   )
   w <- .scale_to_risk(w, Sig, risk_target)
@@ -658,7 +668,7 @@ tlma_weights <- function(R, F = NULL, m = 10L, B = 100L, G = 10L,
 #'   \code{"mv_ls"} are the tangency portfolio built on the sample and on the
 #'   shrinkage covariance; \code{"gmv_p"} and \code{"gmv_ls"} are the two
 #'   minimum-variance portfolios; \code{"kz"} is the Kan and Zhou (2007)
-#'   two-fund portfolio; \code{"factor"} holds the factor tangency position
+#'   three-fund portfolio, estimated on the sample moments; \code{"factor"} holds the factor tangency position
 #'   with no stock exposure; and \code{"ew"} is equal weight.
 #'   The two plug-in rules \code{"mv_p"} and \code{"gmv_p"}
 #'   invert the sample covariance and are only defined when

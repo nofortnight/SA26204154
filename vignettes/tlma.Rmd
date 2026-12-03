@@ -371,8 +371,13 @@ knitr::kable(tab, digits = 3, row.names = FALSE,
 The averaging estimators return between 3.86 and 3.87 in Sharpe ratio, 83 per
 cent of the 4.65 that the population moments allow, against 3.64 for MAXSER and
 3.30 for the plug-in tangency portfolio under the shrinkage covariance; the same
-portfolio built on the sample covariance drops to 3.12. Kan and Zhou's two-fund
-combination lands level with the shrunk plug-in at 3.31, and the diversified
+portfolio built on the sample covariance drops to 3.12, and the Kan and Zhou
+combination, estimated on the sample moments as the paper specifies, lands level with it
+at 3.11. The coincidence is arithmetic: with $\hat\psi^2\approx3.7$ against
+$N/h=0.42$ the shrinkage factor $g_2$ is 0.81, the minimum-variance leg enters
+scaled by $\hat\mu_g\approx0.006$, and $k_3=0.33$ is a scalar that the risk
+scaling removes, so the corrected position is the plug-in direction to three
+decimal places. The diversified
 benchmarks are far behind, at 0.58 and 0.54 for the two minimum-variance
 portfolios and 0.46 for equal weights. The design explains why: eighty of the
 hundred assets carry no intercept, so a portfolio spread evenly over the universe
@@ -411,8 +416,8 @@ c(difference = mean(d), se = sd(d) / sqrt(length(d)))
 
 Read that number as the size of the second layer. Equal-weight aggregation of the group
 returns buys 0.009 in Sharpe ratio, two standard errors of the paired difference,
-against the 0.216 that separates TLMA from MAXSER and the 0.55 that separates it from
-the plug-in tangency portfolio. Nearly all of the improvement over the existing
+against the 0.216 that separates TLMA from MAXSER and the 0.75 that separates it from
+the two rules estimated on the sample moments. Nearly all of the improvement over the existing
 implementations therefore comes from *how the candidates are built* (small subpools,
 unit-risk lasso fits), not from the layer that aggregates them. The manuscript reports a
 larger margin for the layer, on a design with a different number of candidates and a
@@ -458,8 +463,9 @@ which all of them are scored.
 Averaging keeps 83% of the oracle, and the risk ratio of 1.44 states the same fact from
 the other end: its position carries 44% more population variance per unit of expected
 excess return than the portfolio built from the true moments. The plug-in tangency
-portfolio under the shrinkage covariance keeps 71% (risk ratio 1.98) and Kan and Zhou's
-combination the same, MAXSER keeps 78% (risk ratio 1.63), and the diversified
+portfolio under the shrinkage covariance keeps 71% (risk ratio 1.98), MAXSER 78%
+(risk ratio 1.63), and the two rules estimated on the sample moments 67% each, at a
+risk ratio of 2.23 for both the plug-in and the Kan and Zhou combination; the diversified
 benchmarks keep 12 per cent for the two minimum-variance portfolios (risk ratios of 64
 and 73) and 10 per cent for equal weights (risk ratio 101). The ordering repeats the
 Sharpe column, as it must, but the units make the distance legible: a factor of 1.4 from
@@ -558,8 +564,9 @@ quadratic in the intercept, so the ratio itself is linear in it. Equal weights a
 exception, rising only from 0.36 to 0.56, because their exposure to the twenty
 profitable assets is fixed by arithmetic rather than set by the signal. The ranking does
 not move. The averaging estimators lead at all three levels, MAXSER is 0.15 to 0.34
-behind, the shrunk plug-in tangency portfolio and Kan and Zhou's combination 0.45 to
-0.58 behind, and the same portfolio on the sample covariance 0.57 to 0.79 behind, which
+behind, the shrunk plug-in tangency portfolio 0.45 to 0.53 behind, and the two
+sample-moment rules 0.56 to 0.79 behind — the Kan and Zhou combination tracking the
+plug-in almost exactly at every level — which
 is the cost of estimating a hundred means and a hundred-by-hundred covariance matrix
 rather than a signal effect. The diversified benchmarks gain with the signal as well but
 never come close, for the dilution reason given above: their Sharpe ratio is driven by
@@ -611,15 +618,18 @@ wealth_plot(bt)
 ```
 
 The picture is the standard one for this literature, and it is worth reading the table
-without dressing it up. Equal weights come first at 0.60, the shrinkage
-minimum-variance portfolio second at 0.57 and the Kan and Zhou combination third at
-0.55; all three run between 6.2 and 7.4 per cent of monthly risk against a 5 per cent
-target, and equal weights also hold a portfolio of current index members over a period
-in which the index rose, so part of that advantage is leverage and part of it is
-survivorship. Among the eight methods that do respect the risk target, the three TLMA
+without dressing it up. Equal weights come first at 0.60 and the shrinkage
+minimum-variance portfolio second at 0.57, and the two run 6.2 and 7.2 per cent of
+monthly risk against a 5 per cent target: equal weights also hold a portfolio of current
+index members over a period in which the index rose, so part of that advantage is
+leverage and part of it is survivorship. Among the remaining methods the three TLMA
 rules lead at 0.425 to 0.426, ahead of the factor portfolio on its own (0.410), MAXSER
 (0.392) and both plug-in tangents (0.232 on the shrinkage covariance, 0.127 on the
-sample one). The averaging estimator realises 4.5 per cent of risk, half a point below
+sample one). The Kan and Zhou (2007) portfolio, estimated on the sample moments as the
+paper specifies it, lands next to the sample-covariance tangent at 0.125, because its
+shrinkage coefficients correct the sample mean and leave the sample covariance alone,
+and on a 60-month window the covariance is what destroys the position. The averaging
+estimator realises 4.5 per cent of risk, half a point below
 target, and turns over 0.63 of the book per month against 0.42 for the minimum-variance
 portfolio and 0.03 for equal weights; costs are set to zero in this run, so turnover is
 reported for information rather than charged.
@@ -666,9 +676,9 @@ wealth_plot(bt_ff)
 The ranking is the one the simulation produced, and the gaps are wider than sampling
 error. The three TLMA rules lead at 2.40, 2.38 and 2.37, MAXSER follows at 2.34, and
 every rule that inverts a covariance matrix falls at least half a point behind: the Kan
-and Zhou combination reaches 1.59, the shrinkage tangency portfolio 1.47, the two
-minimum-variance portfolios 1.41 and 1.39, and the sample-covariance tangency portfolio
-1.29. Equal weights, which won on the Dow panel, are tenth at 0.72, and the factor
+and Zhou portfolio reaches 1.48, a hair above the shrinkage tangency portfolio at 1.47,
+and the two minimum-variance portfolios follow at 1.41 and 1.39, with the
+sample-covariance tangency portfolio at 1.29. Equal weights, which won on the Dow panel, are tenth at 0.72, and the factor
 portfolio on its own is last at 0.53. The order is not an artefact of one window: a run
 with a 60-month window, which leaves only the shrinkage rules well defined, gives TLMA
 2.05, MAXSER 1.73 and the shrinkage tangency portfolio 1.11. What reverses with
@@ -681,7 +691,7 @@ not, and a mean-using estimator is worth its estimation error only in the first 
 
 The scaling behaves asymmetrically on this panel, and the table should not be read
 without the numbers behind it. TLMA realises 2.74 per cent of monthly risk against the
-5 per cent target, while the covariance rules realise 7.1 to 9.5. The first number is
+5 per cent target, while the covariance rules realise 7.1 to 9.7. The first number is
 not a safer portfolio but a covariance estimate that overstates what the estimator
 holds: the factor hedge removes almost all of the common exposure (realised betas of
 0.14, $-0.01$ and 0.25 on the three factors, $R^2$ of 0.10 against them), so the book
@@ -719,7 +729,7 @@ cost visible rather than hides it.
 `tlma_backtest()` accepts `methods`, and the benchmark names it understands are
 `mv_p` and `mv_ls` (the tangency portfolio on the sample and on the shrinkage
 covariance), `gmv_p` and `gmv_ls` (the two minimum-variance portfolios), `kz` (the
-Kan and Zhou two-fund combination), `factor` (the factor tangency position on its
+three-fund portfolio of Kan and Zhou on the sample moments, as published), `factor` (the factor tangency position on its
 own), `ew` (equal weight) and `maxser` (the constrained maximum-Sharpe portfolio of
 the same family as TLMA). All of them are computed from the same window and rescaled
 to the same risk target, so the comparison does not depend on auxiliary choices.
