@@ -325,25 +325,25 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <tbody>
 <tr class="odd">
 <td align="right">20</td>
-<td align="right">7.0</td>
-<td align="right">1.0</td>
-<td align="right">7.000</td>
+<td align="right">7.5</td>
+<td align="right">0.0</td>
+<td align="right">Inf</td>
 </tr>
 <tr class="even">
 <td align="right">50</td>
-<td align="right">20.0</td>
-<td align="right">2.5</td>
-<td align="right">8.000</td>
+<td align="right">20.5</td>
+<td align="right">2.0</td>
+<td align="right">10.25</td>
 </tr>
 <tr class="odd">
 <td align="right">100</td>
-<td align="right">48.5</td>
+<td align="right">49.5</td>
 <td align="right">4.5</td>
-<td align="right">10.778</td>
+<td align="right">11.00</td>
 </tr>
 </tbody>
 </table>
-<p>Two things are worth reading off this table. The two implementations agree to machine precision on the same problem, so the kernel changes the cost of the estimator and not the estimator itself; and it is the faster of the two at every size, by a factor between four and ten in these runs. The exact multiple moves with the problem size and with the load on the machine, so the table supports an order-of-magnitude statement rather than a precise one: the R baseline is written with vectorised column updates rather than a loop over observations, so it is not the caricature that a naive translation would be, but every coordinate update still pays for an interpreted call. Since the candidate library solves <span class="math inline">\(B\)</span> lasso problems per rebalancing date and the penalty calibration multiplies that by <code>nfold * nlambda</code>, the constant factor is what makes the default settings (<code>B = 400</code>, <code>nlambda = 20</code>) affordable in a rolling backtest.</p>
+<p>Two things are worth reading off this table. The two implementations agree to machine precision on the same problem, so the kernel changes the cost of the estimator and not the estimator itself; and it is the faster of the two at every size, by close to an order of magnitude in these runs. The exact multiple moves with the problem size and with the load on the machine, so the table supports an order-of-magnitude statement rather than a precise one: the R baseline is written with vectorised column updates rather than a loop over observations, so it is not the caricature that a naive translation would be, but every coordinate update still pays for an interpreted call. Since the candidate library solves <span class="math inline">\(B\)</span> lasso problems per rebalancing date and the penalty calibration multiplies that by <code>nfold * nlambda</code>, the constant factor is what makes the default settings (<code>B = 400</code>, <code>nlambda = 20</code>) affordable in a rolling backtest.</p>
 </div>
 <div id="statistical-efficiency-on-simulated-panels" class="section level2">
 <h2>Statistical efficiency on simulated panels</h2>
