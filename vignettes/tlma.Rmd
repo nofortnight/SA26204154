@@ -214,6 +214,51 @@ problems per rebalancing date and the penalty calibration multiplies that by
 `nfold * nlambda`, the constant factor is what makes the default settings
 (`B = 400`, `nlambda = 20`) affordable in a rolling backtest.
 
+### What one rebalancing date costs
+
+The kernel is the cheap end of the comparison. The other end is the price of the method
+itself, quoted in the same unit: one rebalancing date costs $B$ lasso paths plus the
+calibration grid, where a closed-form benchmark costs a single matrix inverse. The table
+times a complete rolling backtest on the Dow panel at the settings of the empirical
+sections below and divides by the number of dates.
+
+```{r cost-real}
+cost_of <- function(methods) {
+  t0 <- proc.time()[["elapsed"]]
+  invisible(tlma_backtest(R, F, window = 60L, methods = methods, m = 20L,
+                          B = 400L, G = 40L, nlambda = 20L, nfold = 4L,
+                          risk_target = 0.05, seed = 42))
+  proc.time()[["elapsed"]] - t0
+}
+n_dates <- nrow(tlma_backtest(R, F, window = 60L, methods = "ew", m = 4L,
+                              B = 4L, G = 2L, nlambda = 3L, nfold = 2L)$wealth)
+groups <- list(
+  "equal weights"     = "ew",
+  "eight benchmarks"  = c("ew", "mv_p", "mv_ls", "gmv_p", "gmv_ls", "kz",
+                          "factor", "maxser"),
+  "TLMA, one rule"    = "tlma_mv",
+  "TLMA, three rules" = c("tlma_mv", "tlma_sr", "tlma_ew")
+)
+el <- vapply(groups, cost_of, numeric(1))
+knitr::kable(data.frame(run = names(el), ms = round(1000 * el / n_dates, 2),
+                        seconds = round(el, 1)),
+             row.names = FALSE, col.names = c("run", "ms per rebalance",
+                                              "s in total"),
+             caption = paste0("Cost of one rebalancing date on the Dow panel at ",
+                              "the settings below, ", n_dates,
+                              " dates. Timings depend on the machine."))
+```
+
+Three numbers follow from it. One TLMA estimate costs about 0.1 s against 0.004 s for a
+closed-form benchmark, so the candidate library is roughly twenty-five times one matrix inverse
+and about three times all eight benchmarks together. The second and third rules
+are almost free, because the three rules share one candidate library and differ only in
+the outer weights. And the compiled kernel is what keeps the first number at 0.1 s: at
+the cost of the R baseline the same library would take about seven times as long, turning
+a backtest that finishes in under a minute into one that takes several. What the extra
+time buys is the subject of the next two sections; on the wide panel it separates a Sharpe
+ratio of 2.4 from one of 1.3 to 1.6.
+
 ## Statistical efficiency on simulated panels
 
 The panel is short and the estimated Tangency portfolio on it is noisy, so the

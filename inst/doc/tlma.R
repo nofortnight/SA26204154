@@ -69,6 +69,32 @@ bench <- function(p, reps = 20) {
 knitr::kable(do.call(rbind, lapply(c(20, 50, 100), bench)), digits = 3,
              caption = "Time of one full penalty path (25 penalties, 240 observations), average of 20 runs.")
 
+## ----cost-real----------------------------------------------------------------
+cost_of <- function(methods) {
+  t0 <- proc.time()[["elapsed"]]
+  invisible(tlma_backtest(R, F, window = 60L, methods = methods, m = 20L,
+                          B = 400L, G = 40L, nlambda = 20L, nfold = 4L,
+                          risk_target = 0.05, seed = 42))
+  proc.time()[["elapsed"]] - t0
+}
+n_dates <- nrow(tlma_backtest(R, F, window = 60L, methods = "ew", m = 4L,
+                              B = 4L, G = 2L, nlambda = 3L, nfold = 2L)$wealth)
+groups <- list(
+  "equal weights"     = "ew",
+  "eight benchmarks"  = c("ew", "mv_p", "mv_ls", "gmv_p", "gmv_ls", "kz",
+                          "factor", "maxser"),
+  "TLMA, one rule"    = "tlma_mv",
+  "TLMA, three rules" = c("tlma_mv", "tlma_sr", "tlma_ew")
+)
+el <- vapply(groups, cost_of, numeric(1))
+knitr::kable(data.frame(run = names(el), ms = round(1000 * el / n_dates, 2),
+                        seconds = round(el, 1)),
+             row.names = FALSE, col.names = c("run", "ms per rebalance",
+                                              "s in total"),
+             caption = paste0("Cost of one rebalancing date on the Dow panel at ",
+                              "the settings below, ", n_dates,
+                              " dates. Timings depend on the machine."))
+
 ## ----sim-design---------------------------------------------------------------
 sim_panel <- function(T, N = 100, nsignal = 20, seed = 1,
                       mu_f = 0.002, sd_f = 0.0443, sd_e = 0.0655, rho = 0.034,
