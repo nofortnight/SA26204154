@@ -27,8 +27,8 @@ A balanced panel of monthly value-weighted returns for the hundred
 portfolios formed on market equity and book-to-market, together with the
 three Fama-French factors. The panel starts in January 1963, where the
 hundred portfolios begin, and keeps the 94 portfolios whose record has no
-missing month; the six dropped portfolios are the ones the data library
-marks as unavailable in at least one month. It is the wide-cross-section
+missing month; the six dropped portfolios carry the library's missing-value
+code, -99.99, in at least one month. It is the wide-cross-section
 counterpart to \code{\link{djia30}}: 94 portfolios instead of 31, and 765
 months instead of 480.
 }

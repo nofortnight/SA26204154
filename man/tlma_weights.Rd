@@ -48,8 +48,8 @@ portfolio. When \code{NULL} the unit-risk direction is returned unscaled.}
 \code{lambda_rule}.}
 
 \item{lambda_rule}{How to choose the penalty when \code{lambda} is
-\code{NULL}: \code{"cv"} calibrates it by five-fold cross-validation so
-that the held-out risk is close to one, \code{"relative"} uses
+\code{NULL}: \code{"cv"} calibrates it on \code{nfold} cross-validation
+folds so that the held-out risk is close to one, \code{"relative"} uses
 \code{relambda} times the null penalty.}
 
 \item{relambda}{Fraction of the null penalty used by the
@@ -100,12 +100,13 @@ representatives with a mean-variance (\code{"mv"}), Sharpe-ratio
 }
 \details{
 The constant-response lasso solves
-\deqn{\hat\beta_S = \arg\min_{\beta} \frac{1}{2T}\|r_c \mathbf{1} - R_S\beta\|_2^2 + \lambda\|\beta\|_1}
-on the subpool \eqn{S} of size \eqn{m}, where the constant
+\deqn{\hat\beta_S = \arg\min_{\beta} \frac{1}{2T}\|r_c \mathbf{1} - U_S\beta\|_2^2 + \lambda\|\beta\|_1}
+on the subpool \eqn{S} of size \eqn{m}, with \eqn{U_S} the columns of the
+residual panel that belong to \eqn{S}, where the constant
 \eqn{r_c = (1+\theta)/\sqrt{\theta}} is built from the ex-ante squared Sharpe
-ratio \eqn{\theta = \mu^\top \Sigma^{-1} \mu} of the training panel. Every
-candidate is rescaled to unit risk afterwards, so the level of \eqn{r_c}
-enters only through the sparsity of the solution.
+ratio \eqn{\theta = \mu_u^\top \Sigma_u^{-1} \mu_u} of the residual panel.
+Every candidate is rescaled to unit risk afterwards, so the level of
+\eqn{r_c} enters only through the sparsity of the solution.
 }
 \examples{
 set.seed(2)

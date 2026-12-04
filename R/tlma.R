@@ -1,4 +1,4 @@
-#' Two-layer model averaging for high-dimensional portfolio selection
+#' Two-layer model averaging for high-dimensional portfolio estimation
 #'
 #' The package implements the two-layer model averaging (TLMA) estimator for
 #' high-dimensional mean-variance portfolios. Candidate portfolios are built by
@@ -25,12 +25,13 @@
 
 #' Monthly excess returns of Dow Jones constituents
 #'
-#' A balanced panel of monthly excess returns for the constituents of the Dow
-#' Jones Industrial Average over January 1977 to December 2016, together with
-#' the Fama-French three factors. The panel keeps the 31 securities that have a
-#' complete record over the whole evaluation window; a security enters the
-#' panel from the first month it belongs to the index and, for this balanced
-#' subset, stays until the end of the sample.
+#' A balanced panel of monthly excess returns for 31 securities that were
+#' constituents of the Dow Jones Industrial Average at some point between
+#' January 1977 and December 2016, together with the Fama-French three factors.
+#' The panel keeps the securities with a complete monthly record over the
+#' window; each series covers all 480 months, including months before the
+#' security joined the index and after it left. The set is chosen ex post, so
+#' the panel carries selection bias.
 #'
 #' @format A list with three components.
 #' \describe{
@@ -57,8 +58,8 @@ NULL
 #' portfolios formed on market equity and book-to-market, together with the
 #' three Fama-French factors. The panel starts in January 1963, where the
 #' hundred portfolios begin, and keeps the 94 portfolios whose record has no
-#' missing month; the six dropped portfolios are the ones the data library
-#' marks as unavailable in at least one month. It is the wide-cross-section
+#' missing month; the six dropped portfolios carry the library's missing-value
+#' code, -99.99, in at least one month. It is the wide-cross-section
 #' counterpart to \code{\link{djia30}}: 94 portfolios instead of 31, and 765
 #' months instead of 480.
 #'
@@ -231,7 +232,8 @@ NULL
       A[cols, g] <- 1
     } else {
       CRg <- CR[, cols, drop = FALSE]
-      A[cols, g] <- .mv_direction(colMeans(CRg), .lw_cov(CRg))
+      Sig_g <- if (shrinkage) .lw_cov(CRg) else stats::cov(CRg)
+      A[cols, g] <- .mv_direction(colMeans(CRg), Sig_g)
     }
     GR[, g] <- as.numeric(CR[, cols, drop = FALSE] %*% A[cols, g])
   }
@@ -239,9 +241,9 @@ NULL
   list(V = V, CR = CR, GR = GR, A = A, gid = gid, G = G)
 }
 
-.outer_weights <- function(GR, rule) {
+.outer_weights <- function(GR, rule, shrinkage = TRUE) {
   mu <- colMeans(GR)
-  Sig <- .lw_cov(GR)
+  Sig <- if (shrinkage) .lw_cov(GR) else stats::cov(GR)
   switch(rule,
     mv = .mv_direction(mu, Sig),
     mv_sr = .sr_direction(mu, Sig),
@@ -386,7 +388,7 @@ NULL
     rc <- .rc_from_theta(inp$theta_u)
     if (is.null(fam)) fam <- .tlma_family(inp$U, m, B, G, lam, rc, shrinkage, seed)
     cvec <- .outer_weights(fam$GR, switch(method, tlma_mv = "mv",
-                                  tlma_sr = "mv_sr", tlma_ew = "mv_ew"))
+                                  tlma_sr = "mv_sr", tlma_ew = "mv_ew"), shrinkage)
     v <- as.numeric(fam$V %*% (fam$A %*% cvec))
     return(.portfolio_from_direction(v, inp, risk_target))
   }
@@ -489,12 +491,13 @@ lasso_path_r <- function(X, y, lambdas, max_iter = 1000L, tol = 1e-7) {
 #' (\code{"mv_sr"}) or equal-weight (\code{"mv_ew"}) rule.
 #'
 #' The constant-response lasso solves
-#' \deqn{\hat\beta_S = \arg\min_{\beta} \frac{1}{2T}\|r_c \mathbf{1} - R_S\beta\|_2^2 + \lambda\|\beta\|_1}
-#' on the subpool \eqn{S} of size \eqn{m}, where the constant
+#' \deqn{\hat\beta_S = \arg\min_{\beta} \frac{1}{2T}\|r_c \mathbf{1} - U_S\beta\|_2^2 + \lambda\|\beta\|_1}
+#' on the subpool \eqn{S} of size \eqn{m}, with \eqn{U_S} the columns of the
+#' residual panel that belong to \eqn{S}, where the constant
 #' \eqn{r_c = (1+\theta)/\sqrt{\theta}} is built from the ex-ante squared Sharpe
-#' ratio \eqn{\theta = \mu^\top \Sigma^{-1} \mu} of the training panel. Every
-#' candidate is rescaled to unit risk afterwards, so the level of \eqn{r_c}
-#' enters only through the sparsity of the solution.
+#' ratio \eqn{\theta = \mu_u^\top \Sigma_u^{-1} \mu_u} of the residual panel.
+#' Every candidate is rescaled to unit risk afterwards, so the level of
+#' \eqn{r_c} enters only through the sparsity of the solution.
 #'
 #' @param R Numeric return matrix with \eqn{T} rows (periods) and \eqn{N}
 #'   columns (assets). Missing values are not allowed.
@@ -514,8 +517,8 @@ lasso_path_r <- function(X, y, lambdas, max_iter = 1000L, tol = 1e-7) {
 #' @param lambda Lasso penalty. When \code{NULL} it is chosen by
 #'   \code{lambda_rule}.
 #' @param lambda_rule How to choose the penalty when \code{lambda} is
-#'   \code{NULL}: \code{"cv"} calibrates it by five-fold cross-validation so
-#'   that the held-out risk is close to one, \code{"relative"} uses
+#'   \code{NULL}: \code{"cv"} calibrates it on \code{nfold} cross-validation
+#'   folds so that the held-out risk is close to one, \code{"relative"} uses
 #'   \code{relambda} times the null penalty.
 #' @param relambda Fraction of the null penalty used by the
 #'   \code{"relative"} rule.
@@ -581,7 +584,7 @@ tlma_weights <- function(R, F = NULL, m = 10L, B = 100L, G = 10L,
                                     nlambda, nfold)
 
   fam <- .tlma_family(inp$U, m, B, G, lam, rc, shrinkage, seed)
-  cvec <- .outer_weights(fam$GR, rule)
+  cvec <- .outer_weights(fam$GR, rule, shrinkage)
   v <- as.numeric(fam$V %*% (fam$A %*% cvec))
   pos <- .portfolio_from_direction(v, inp, risk_target)
   names(pos$weights) <- colnames(R)

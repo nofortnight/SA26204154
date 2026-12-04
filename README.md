@@ -1,8 +1,8 @@
 # SA26204154
 
 R package for the final project of the course in Statistical Computing and
-Optimization. The package implements **tangency-limited model averaging (TLMA)**,
-the sparse-averaging portfolio construction studied in the accompanying
+Optimization. The package implements **two-layer model averaging (TLMA)**, the
+hierarchical aggregation of sparse local portfolios studied in the accompanying
 manuscript, together with the benchmark portfolios it is compared against, and it
 carries the eleven homework assignments of the semester as a second vignette.
 
@@ -61,10 +61,12 @@ A prebuilt copy of both vignettes is also in `inst/doc/`.
 
 ## Data
 
-`djia30` is a monthly panel of the thirty Dow Jones Industrial Average constituents
-over January 1977 to December 2016, with returns in excess of the risk-free rate,
-together with the three Fama-French factors. Constituents are the current index
-members, so the series is subject to survivorship bias.
+`djia30` is a monthly panel of 31 securities that were Dow Jones Industrial Average
+constituents at some point between January 1977 and December 2016 and have a complete
+return record over the window, with returns in excess of the risk-free rate, together
+with the three Fama-French factors. The set is chosen ex post, so the panel carries
+selection bias, and each series covers months before the security joined the index
+and after it left.
 
 `ff100` is the wide-cross-section counterpart: the Fama-French 10x10 portfolios
 formed on market equity and book-to-market, 94 of the hundred, over January 1963

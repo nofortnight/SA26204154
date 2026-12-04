@@ -4,7 +4,7 @@
 \name{SA26204154-package}
 \alias{SA26204154-package}
 \alias{SA26204154}
-\title{Two-layer model averaging for high-dimensional portfolio selection}
+\title{Two-layer model averaging for high-dimensional portfolio estimation}
 \description{
 The package implements the two-layer model averaging (TLMA) estimator for
 high-dimensional mean-variance portfolios. Candidate portfolios are built by

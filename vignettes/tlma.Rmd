@@ -1,10 +1,10 @@
 ---
-title: "Tangency-Limited Model Averaging"
+title: "Two-Layer Model Averaging"
 author: "Ruike Zhang"
 date: "`r Sys.Date()`"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Tangency-Limited Model Averaging}
+  %\VignetteIndexEntry{Two-Layer Model Averaging}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -26,18 +26,22 @@ consequence is well documented: realised risk overshoots the target, weights are
 unstable from month to month, and the realised Sharpe ratio of the "optimal"
 portfolio is often below that of equal weights.
 
-Tangency-limited model averaging (TLMA) attacks the problem by never inverting a
-large covariance matrix. It builds a library of *candidate* portfolios, each one a
-tangency portfolio estimated on a small random subpool of assets, then averages
-the candidates in two layers. The package `SA26204154` implements this
-construction together with the benchmark portfolios it is usually compared to.
+Two-layer model averaging (TLMA) keeps the optimisation in low dimension. It
+builds a library of *candidate* portfolios, each one a sparse candidate obtained
+from a constant-response lasso on a small random subpool of assets, and averages
+the candidates in two layers: a mean-variance rule inside each group of candidates
+produces a group representative, and a mean-variance, Sharpe-ratio or equal-weight
+rule across the group representatives produces the final portfolio. The package
+`SA26204154` implements this construction together with the benchmark portfolios
+it is usually compared to.
 
 ## The estimator
 
 Write $r_t \in \mathbb{R}^N$ for the excess returns of $N$ assets and, when a
-factor model is used, $f_t \in \mathbb{R}^K$ for the factor returns. Regress the
-panel on the factors to obtain residuals $u_t$ and the loading matrix $\hat\beta$.
-The residual panel has mean $\hat\mu_u$ and covariance $\hat\Sigma_u$, and
+factor model is used, $f_t \in \mathbb{R}^K$ for the factor returns. Regressing
+the panel on the factors leaves residuals $u_t$ and the loading matrix
+$\hat\beta$. The residual panel has mean $\hat\mu_u$ and covariance
+$\hat\Sigma_u$, and
 
 $$
 \hat\theta_u = \hat\mu_u^\top \hat\Sigma_u^{-1} \hat\mu_u
@@ -45,26 +49,37 @@ $$
 
 is the squared Sharpe ratio of the residual cross-section.
 
-For a subpool $S$ of size $m$, let $\hat\mu_S$, $\hat\Sigma_S$ be the residual
-moments restricted to $S$ and $\hat\theta_S = \hat\mu_S^\top\hat\Sigma_S^{-1}\hat\mu_S$.
-The constant-response target is $r_{c,S} = (1+\hat\theta_S)/\sqrt{\hat\theta_S}$,
-which is the return level at which the tangency portfolio of the subpool would
-attain unit risk. The candidate is the lasso fit of the residuals on the
-constant response,
+For a subpool $S$ of size $m$, let $\hat\mu_S$ and $\hat\Sigma_S$ be the residual
+moments restricted to $S$. The response is the constant
 
 $$
-\hat\beta_S \in \arg\min_{\|\beta\|_1 \le \lambda} \frac{1}{T}\sum_{t=1}^{T}
-\bigl(r_{c,S} - \beta^\top u_{t,S}\bigr)^2 ,
+r_c = \frac{1+\hat\theta_u}{\sqrt{\hat\theta_u}},
+$$
+
+the target of the regression representation of the maximum-Sharpe problem, and
+the same constant serves every subpool. The candidate is the lasso fit of the
+subpool residuals on that response,
+
+$$
+\hat\beta_S = \arg\min_{\beta \in \mathbb{R}^m} \frac{1}{2T}\sum_{t=1}^{T}
+\bigl(r_c - \beta^\top u_{t,S}\bigr)^2 + \lambda \|\beta\|_1 ,
 \qquad v_S = \iota_S \odot \hat\beta_S ,
 $$
 
-with $\iota_S$ the subpool indicator. Because the response is constant, the
-normal equations $\hat\Sigma_S \hat\beta_S = r_{c,S}\hat\mu_S$ are solved on the
-$\ell_1$ ball, which is what keeps the candidate from exploding when $m$ is small
-relative to $T$.
+with $\iota_S$ the subpool indicator and $\lambda$ the penalty, shared by all
+candidates and chosen once per estimation window on the full residual panel:
+`lambda_rule = "cv"` takes the penalty whose held-out candidate has unit risk,
+`lambda_rule = "relative"` a fixed fraction of the null penalty. The constant
+$r_c$ is estimated once, on the full residual panel, and shared by every subpool;
+the manuscript computes a local response for each subpool instead. After the
+unit-risk rescaling the level of $r_c$ only changes how sparse the fit is. The penalty makes
+the candidate sparse; the solution is then rescaled to unit risk on the subpool
+covariance $\hat\Sigma_S$, so that every candidate enters the aggregation at the
+same risk.
 
-The $B$ candidates are split into $G$ groups. Inside group $g$ the candidates are
-combined with the non-negative tangency rule
+The $B$ candidates are split into $G$ contiguous groups, in the order in which the
+subpools are drawn. Inside group $g$ the candidates are combined with the
+non-negative mean-variance (tangency) rule
 
 $$
 \tilde v_g = \sum_{k \in \mathcal{G}_g} a_{gk} v_k ,
@@ -76,15 +91,19 @@ where $\hat m_g$ and $\hat\Sigma_g$ are the mean and covariance of the candidate
 returns $v_k^\top u_t$ inside the group. The outer layer applies the same
 principle to the $G$ group returns, with one of three rules: `mv` uses the
 truncated tangency weights, `mv_sr` uses weights proportional to
-$\max(0, \hat m_g/\hat s_g)$, and `mv_ew` gives every group the same weight.
+$\max(0, \hat m_g/\hat s_g)$ with $\hat s_g$ the standard deviation of the group
+return, and `mv_ew` gives every group the same weight. These are the TLMA-MV,
+TLMA-MV-SR and TLMA-MV-EW rules of the manuscript, exposed as `tlma_mv`,
+`tlma_sr` and `tlma_ew`.
 
-When factors are supplied, the unit-risk residual direction $v$ is split into a
-stock leg and a factor leg. With $\hat\theta_f$ the squared Sharpe ratio of the
-factor model and $\hat\theta_u$ as above,
+When factors are supplied, the candidates are the residual stock weights and the
+two layers average them; the averaged direction $v$ is then combined with the
+factor leg. With $\hat\theta_f$ the squared Sharpe ratio of the factor model and
+$\hat\theta_u$ as above,
 
 $$
 w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
-{\|\hat\Sigma_f^{-1}\hat\mu_f\|} - c_u \hat\beta^\top v,
+{\sqrt{\hat\mu_f^\top\hat\Sigma_f^{-1}\hat\mu_f}} - c_u \hat\beta^\top v,
 \qquad c_u = \sqrt{\frac{\hat\theta_u}{\hat\theta_f+\hat\theta_u}},
 \quad c_f = \sqrt{\frac{\hat\theta_f}{\hat\theta_f+\hat\theta_u}} .
 $$
@@ -96,9 +115,11 @@ its ex-ante risk equals the requested monthly target.
 ## A first look at the data
 
 The package ships two monthly panels with the three Fama-French factors. The first,
-used in this section and in the calibration of the simulation, holds the Dow Jones
-Industrial Average constituents: returns in excess of the risk-free rate, expressed as
-decimals.
+used in this section and in the calibration of the simulation, holds 31 securities
+that were constituents of the Dow Jones Industrial Average at some point between 1977
+and 2016 and have a complete monthly record over the window: returns in excess of the
+risk-free rate, in decimals. Each series covers all 480 months, including months
+before the security joined the index and after it left.
 
 ```{r data-panel}
 data(djia30)
@@ -120,8 +141,8 @@ knitr::kable(t(panel[, c(1:4, ncol(panel) - 2, ncol(panel) - 1, ncol(panel))]),
 
 The second panel in the package is a wide cross-section: 94 portfolios formed on size
 and book-to-market, 765 months from January 1963 to September 2026, from the
-Fama-French library. Six of the hundred sort portfolios
-are dropped because their series are not complete over the window, which leaves 94. The
+Fama-French library. Six of the hundred sort portfolios carry the library's
+missing-value code, -99.99, in at least one month and are dropped, which leaves 94. The
 simulation is calibrated to the 31-stock panel; the Fama-French
 panel enters at the end of the vignette as a cross-section with a different signal
 strength.
@@ -155,10 +176,11 @@ cat("factor position :", paste(names(fit$factor_weights),
                                round(fit$factor_weights, 3), sep = "=", collapse = "  "), "\n")
 ```
 
-The outer weights are uneven: with 40 groups the uniform share would be 0.025; in
-this window the median group receives exactly that, the largest 3.5 times as much,
-and a few groups are shut out. The truncated tangency rule zeroes only groups whose
-estimated mean is negative, so the second layer stays close to equal weight. The
+The outer weights are uneven: with 40 groups the uniform share is 0.025, which is
+what the groups receive on average, while the largest group gets 3.5 times as much
+and the smallest nothing. The truncated tangency rule zeroes the negative entries
+of $\hat\Sigma_g^{-1}\hat m_g$ and rescales the rest, so the second layer is not
+equal weight. The
 factor leg holds a long position in the factor tangency portfolio and a short
 position in the factor exposure of the stock leg.
 
@@ -183,32 +205,31 @@ cat("non-zero at smallest :", sum(b_c[, 25] != 0), "of 20\n")
 ```
 
 ```{r kernel-timing}
-bench <- function(p, reps = 20) {
+bench <- function(p, reps = 20, reps_c = 1000) {
   set.seed(11)
   Xp <- matrix(rnorm(240 * p), 240, p)
   yp <- Xp[, 1] - 0.5 * Xp[, 2] + rnorm(240)
   lp <- 10^seq(log10(0.8), log10(0.02), length.out = 25)
-  timeit <- function(g) {
+  timeit <- function(g, n) {
     t0 <- proc.time()[["elapsed"]]
-    for (i in seq_len(reps)) g()
-    (proc.time()[["elapsed"]] - t0) / reps
+    for (i in seq_len(n)) g()
+    (proc.time()[["elapsed"]] - t0) / n
   }
-  t_r <- timeit(function() lasso_path_r(Xp, yp, lp))
-  t_c <- timeit(function() lasso_path_cpp(Xp, yp, lp))
+  t_r <- timeit(function() lasso_path_r(Xp, yp, lp), reps)
+  t_c <- timeit(function() lasso_path_cpp(Xp, yp, lp), reps_c)
   data.frame(p = p, R_ms = 1000 * t_r, Cpp_ms = 1000 * t_c, ratio = t_r / t_c)
 }
 knitr::kable(do.call(rbind, lapply(c(20, 50, 100), bench)), digits = 3,
-             caption = "Time of one full penalty path (25 penalties, 240 observations), average of 20 runs.")
+             caption = "Time of one full penalty path (25 penalties, 240 observations), average of repeated runs.")
 ```
 
 Both implementations return the same coefficients: the kernel changes the cost, not
-the estimator. It is faster at every size in the table,
-by close to an order of magnitude. The ratio grows with the problem size; the R
-baseline vectorises the column updates, so every coordinate
-update pays for an interpreted call. The candidate library solves $B$
-lasso problems per rebalancing date and the penalty calibration multiplies that
-by `nfold * nlambda`, which is what makes the compiled kernel affordable at the
-default settings (`B = 400`, `nlambda = 20`).
+the estimator. It is faster at every size in the table.
+The R baseline vectorises the column updates, but every coordinate
+update still pays for an interpreted call. A rebalancing date solves $B$ lasso fits on
+the residual panel, and the penalty is calibrated once, by a path of `nlambda`
+penalties evaluated on `nfold` folds. The compiled kernel is what makes $B = 400$
+affordable at the settings used here.
 
 ### What one rebalancing date costs
 
@@ -245,22 +266,24 @@ knitr::kable(data.frame(run = names(el), ms = round(1000 * el / n_dates, 2),
                               " dates. Timings depend on the machine."))
 ```
 
-One TLMA estimate costs about 0.1 s against 0.004 s for a
-closed-form benchmark, so the candidate library is roughly twenty-five times one matrix inverse
-and about three times all eight benchmarks together. The second and third rules
+One TLMA rebalancing date costs a few times as much as all eight benchmarks together,
+so the candidate library is the expensive part of a rebalancing
+date. The second and third rules
 are almost free: the three rules share one candidate library and differ only in
-the outer weights. The compiled kernel holds the first number at 0.1 s; the R
-baseline takes seven times as long on the same library, which turns
+the outer weights. The compiled kernel is what keeps a 420-date backtest to minutes; the
+R baseline needs an order of magnitude longer on the same library, which turns
 a backtest that finishes in under a minute into one that takes several.
 
 ## Statistical efficiency on simulated panels
 
 The Dow panel is short and its estimated tangency portfolio is noisy, so the
-comparison uses a known data-generating process. The design takes its
-second moments from `djia30`: residual volatility and average residual correlation
-measured on the panel, factor moments matched to the sample. It places the
-cross-sectional signal on twenty of the hundred assets, so the population tangency
-portfolio is known.
+comparison uses a known data-generating process. The design has the size of the
+manuscript's simulation (100 assets, subpools of 20, 400 candidates, 40 groups) and
+takes its second moments from `djia30`: residual volatility and average residual
+correlation measured on the panel, factor volatility matched to the sample. The
+cross-sectional signal sits on twenty of the hundred assets, so the population
+tangency portfolio is known. The runs below use 20 repetitions instead of the
+1,000 of the manuscript.
 
 ```{r sim-design}
 sim_panel <- function(T, N = 100, nsignal = 20, seed = 1,
@@ -310,11 +333,12 @@ knitr::kable(t(cm), digits = 3,
              caption = "Second moments of the Dow Jones panel and of one simulated panel (% per month).")
 ```
 
-The two columns agree to the accuracy a single simulated panel allows, because
-the design draws the betas, the residual covariance and the factor volatility from
-the sample estimates. The means are not matched: the sample
+The two columns agree to the accuracy a single simulated panel allows: the residual
+covariance is equicorrelated with the sample's residual volatility and average
+correlation, and the factor volatility is matched to the sample. The betas are drawn
+uniformly on $[0.6, 1.4]$. The means are not matched: the sample
 averages are 0.88% per month across assets and 0.62% for the market factor, the
-design runs at 0.59% and 0.20%. The intercept sets the
+design runs at 0.59% and 0.21%. The intercept sets the
 signal-to-noise ratio of the experiment and is scanned in the next subsection.
 
 Each repetition draws a panel, estimates every method on the first 241 months with
@@ -364,7 +388,7 @@ cent of the 4.65 that the population moments allow, against 3.64 for MAXSER and
 3.30 for the plug-in tangency portfolio under the shrinkage covariance; the same
 portfolio built on the sample covariance drops to 3.12, and the Kan and Zhou
 combination, estimated on the sample moments, lands level with it
-at 3.11. The two coincide by construction: with $\hat\psi^2\approx3.7$ against
+at 3.11. The two nearly coincide here: with $\hat\psi^2\approx3.8$ against
 $N/h=0.42$ the shrinkage factor $g_2$ is 0.81, the minimum-variance leg enters
 scaled by $\hat\mu_g\approx0.006$, and $k_3=0.33$ is a scalar that the risk
 scaling removes, so the corrected position is the plug-in direction to three
@@ -454,8 +478,7 @@ Sharpe column, and the units state the distance: a factor of 1.4 from
 the oracle in a problem where the plug-in optimiser is a factor of
 two away and equal weights are a factor of a hundred away.
 
-The best construction recovers 0.83 of the oracle's Sharpe ratio, 0.69 of its
-squared ratio; the plug-in optimiser 0.51. The estimators are informative and far
+The estimators are informative and far
 from the ceiling, which is what a Sharpe ratio quoted on its own hides. The weight-error column
 states the same distance on the position: the comparison that matters when the
 object of interest is the portfolio and not the number attached to it.
@@ -493,9 +516,9 @@ The plug-in is biased upwards. The estimate is 2.35 against a population value o
 1.80, a 31% inflation; with the unshrunk sample covariance it is 4.0, so the
 Ledoit-Wolf estimate damps the inflation by roughly a factor of two without removing it.
 The direction is the classical one for a quadratic form in an estimated precision
-matrix: with $N=100$ series and $\tau=240$ months the inverse is computed in a space
-where the mean vector has only twenty non-zero directions, and the noise in the other
-eighty enters the statistic through the inversion. $N/\tau=0.42$ makes the effect
+matrix: with $N=100$ series and $\tau=240$ months the statistic uses a
+twenty-dimensional block of a $100\times100$ inverse, and the noise in the other
+eighty series enters that block through the inversion. $N/\tau=0.42$ makes the effect
 a feature of the window.
 
 The bias reaches the method damped. The response constant moves from 2.09 to 2.19. It
@@ -504,10 +527,10 @@ moves the cross-validated penalty along a fixed path instead of changing the pat
 itself, and every candidate is rescaled to unit risk before it reaches the aggregation.
 The factor layer is more exposed, because $c_f=\sqrt{\theta_f/(\theta_f+\theta_u)}$ is a
 ratio of two estimates whose biases differ: $\hat\theta_f$ is computed from the mean of a
-single factor series and is inflated more than $\hat\theta_u$, most of its 0.0045 being
-sampling variance rather than premium. The coefficient on the factor leg therefore comes
-out at 0.044 where the population values give 0.034: a 31% error in a
-nuisance parameter moves the coefficient on the factor leg by one percentage point.
+single factor series and is inflated more than $\hat\theta_u$, much of its 0.0045 being
+sampling noise rather than premium. The coefficient on the factor leg therefore comes
+out at 0.044 where the population values give 0.034, one percentage point higher, and
+$\hat\theta_f$ carries most of that gap.
 
 ### Where the advantage lives
 
@@ -538,7 +561,7 @@ quadratic in the intercept, so the ratio itself is linear in it. Equal weights a
 exception, rising only from 0.36 to 0.56, because their exposure to the twenty
 profitable assets is fixed by the portfolio weights. The ranking does
 not move. The averaging estimators lead at all three levels, MAXSER is 0.15 to 0.34
-behind, the shrunk plug-in tangency portfolio 0.45 to 0.53 behind, and the two
+behind, the shrunk plug-in tangency portfolio 0.45 to 0.58 behind, and the two
 sample-moment rules 0.56 to 0.79 behind — the Kan and Zhou combination tracking the
 plug-in almost exactly at every level — the cost of estimating a hundred means and a
 hundred-by-hundred covariance matrix. The diversified benchmarks gain with the signal as well but
@@ -587,11 +610,11 @@ wealth_plot <- function(x) {
 wealth_plot(bt)
 ```
 
-The picture is the standard one for this literature. Equal weights come first at 0.60 and the shrinkage
-minimum-variance portfolio second at 0.57, and the two run 6.2 and 7.2 per cent of
-monthly risk against a 5 per cent target: equal weights hold a portfolio of current
-index members over a period in which the index rose, so part of that advantage is
-leverage and part of it is survivorship. Among the remaining methods the three TLMA
+Equal weights come first at 0.60 and the shrinkage minimum-variance portfolio
+second at 0.57, and the two run 6.2 and 7.2 per cent of monthly risk against a
+5 per cent target, so the risk estimate behind the scaling is well below the
+volatility that follows. A Sharpe ratio is invariant to that rescaling, so the
+excess risk does not explain the ranking. Among the remaining methods the three TLMA
 rules lead at 0.425 to 0.426, ahead of the factor portfolio (0.410), MAXSER
 (0.392) and both plug-in tangents (0.232 on the shrinkage covariance, 0.127 on the
 sample one). The Kan and Zhou (2007) portfolio, estimated on the sample moments, lands next to the sample-covariance tangent at 0.125: its
@@ -602,16 +625,18 @@ target, and turns over 0.63 of the book per month against 0.42 for the minimum-v
 portfolio and 0.03 for equal weights; costs are zero in this run, so turnover is
 reported and not charged.
 
-Two properties bound the table. The panel is a
-current-constituent series, so the portfolios that hold the index inherit survivorship
-bias that the rebalancing estimators do not, which flatters `ew`, `factor` and the
-minimum-variance portfolios. And 420 monthly observations
+Two properties bound the table. The 31 securities are chosen ex post, by index
+membership over 1977-2016 and a complete return record, and every date uses all of
+them, so the average return and the cross-sectional spread carry selection bias that
+an investable index does not. The manuscript's DJIA backtest instead updates the pool
+from point-in-time membership, so its levels and its ranking of the diversified rules
+are not the ones below. And 420 monthly observations
 give an annualised Sharpe ratio a standard error of about 0.17: the distance between
 the extremes is resolvable, the hundredths that separate
 TLMA from MAXSER are not.
 
-On this panel a rule which avoids estimating means has an
-advantage, and the panel shows where the advantage comes from: of the 31 factor-adjusted intercepts, 9 are
+On this panel the two rules that do not estimate the cross-section of means have
+an advantage, and the panel shows where that advantage comes from: of the 31 factor-adjusted intercepts, 9 are
 more than two standard errors from zero, and the full-sample squared Sharpe ratio of the
 residual universe, $\hat\alpha^\top\hat\Sigma_u^{-1}\hat\alpha$, is 0.12, or
 $\sqrt{12\times 0.12}\approx1.2$ a year. The cross-section carries little signal,
@@ -640,31 +665,33 @@ knitr::kable(bt_ff$stats, digits = 3, row.names = FALSE,
 wealth_plot(bt_ff)
 ```
 
-The ranking is the one the simulation produced, and the gaps are wider than sampling
-error. The three TLMA rules lead at 2.40, 2.38 and 2.37, MAXSER follows at 2.34, and
+The ranking repeats the simulation's, and the distance from the top group to the
+covariance rules is several times the standard error of an annualised Sharpe ratio on
+525 months. The three TLMA rules lead at 2.40, 2.38 and 2.37, MAXSER follows at 2.34,
+and
 every rule that inverts a covariance matrix falls at least half a point behind: the Kan
 and Zhou portfolio reaches 1.48, a hair above the shrinkage tangency portfolio at 1.47,
 and the two minimum-variance portfolios follow at 1.41 and 1.39, with the
 sample-covariance tangency portfolio at 1.29. Equal weights, which won on the Dow panel, are tenth at 0.72, and the factor
 portfolio on its own is last at 0.53. A run
-with a 60-month window, which leaves only the shrinkage rules well defined, gives TLMA
-2.05, MAXSER 1.73 and the shrinkage tangency portfolio 1.11. What reverses with
+with a 60-month window gives TLMA 1.985, MAXSER 1.625 and the shrinkage tangency
+portfolio 1.112. What reverses with
 respect to the Dow panel is the cross-section: here 83 of the 94 factor-adjusted intercepts are more
 than two standard errors from zero and the full-sample squared Sharpe ratio of the
 residual universe is 1.19, an annualised 3.8 against 1.2 on the 31 stocks. A
 characteristic-sorted cross-section carries a persistent mean that a stock list does
 not, and a mean-using estimator is worth its estimation error only in the first case.
 
-The risk scaling is asymmetric on this panel. TLMA realises 2.74 per cent of monthly risk against the
-5 per cent target, the covariance rules 7.1 to 9.7. The 2.74 per cent is
-a covariance estimate that overstates what the estimator
-holds: the factor hedge removes almost all of the common exposure (realised betas of
-0.14, $-0.01$ and 0.25 on the three factors, $R^2$ of 0.10 against them), so the book
-is close to market neutral, and a constant-correlation shrinkage target, which assumes
-every pair of portfolios is positively correlated, overstates the variance of a position
-that is long in some of them and short in others. In the other direction, a covariance matrix estimated from 240 months and 94 portfolios understates the
-risk of the position that minimises it, which is why `mv_p` and `gmv_p` run at 9.5 per
-cent. Sharpe ratios are invariant to the rescaling, so neither error touches the
+The risk scaling is asymmetric on this panel. TLMA realises 2.74 per cent of monthly
+risk against the 5 per cent target, the covariance rules 7.1 to 9.7. The 2.74 per cent
+comes from a covariance estimate that overstates the risk of the book: the shrinkage
+target sets every pairwise correlation to zero, which inflates the variance of a
+position that is long in some portfolios and short in others. The factor hedge removes
+almost all of the common exposure (realised betas of 0.13, $-0.01$ and 0.25 on the
+three factors, $R^2$ of 0.11 against them), so the book is close to market neutral and
+a zero-correlation target is far from it. In the other direction, a sample covariance
+estimated from 240 months and 94 portfolios makes its own optimiser look safer than it
+is, which is why `mv_p` and `gmv_p` run at 9.5 per cent. Sharpe ratios are invariant to the rescaling, so neither error touches the
 comparison; a live implementation would size TLMA up and the covariance rules down.
 
 Turnover runs the other way, and it is charged outside the table. TLMA turns over 0.41

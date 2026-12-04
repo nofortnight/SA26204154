@@ -52,22 +52,22 @@ cat("max |R - C++|        :", format(max(abs(b_r - b_c)), digits = 3), "\n")
 cat("non-zero at smallest :", sum(b_c[, 25] != 0), "of 20\n")
 
 ## ----kernel-timing------------------------------------------------------------
-bench <- function(p, reps = 20) {
+bench <- function(p, reps = 20, reps_c = 1000) {
   set.seed(11)
   Xp <- matrix(rnorm(240 * p), 240, p)
   yp <- Xp[, 1] - 0.5 * Xp[, 2] + rnorm(240)
   lp <- 10^seq(log10(0.8), log10(0.02), length.out = 25)
-  timeit <- function(g) {
+  timeit <- function(g, n) {
     t0 <- proc.time()[["elapsed"]]
-    for (i in seq_len(reps)) g()
-    (proc.time()[["elapsed"]] - t0) / reps
+    for (i in seq_len(n)) g()
+    (proc.time()[["elapsed"]] - t0) / n
   }
-  t_r <- timeit(function() lasso_path_r(Xp, yp, lp))
-  t_c <- timeit(function() lasso_path_cpp(Xp, yp, lp))
+  t_r <- timeit(function() lasso_path_r(Xp, yp, lp), reps)
+  t_c <- timeit(function() lasso_path_cpp(Xp, yp, lp), reps_c)
   data.frame(p = p, R_ms = 1000 * t_r, Cpp_ms = 1000 * t_c, ratio = t_r / t_c)
 }
 knitr::kable(do.call(rbind, lapply(c(20, 50, 100), bench)), digits = 3,
-             caption = "Time of one full penalty path (25 penalties, 240 observations), average of 20 runs.")
+             caption = "Time of one full penalty path (25 penalties, 240 observations), average of repeated runs.")
 
 ## ----cost-real----------------------------------------------------------------
 cost_of <- function(methods) {

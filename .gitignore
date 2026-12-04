@@ -12,3 +12,4 @@ src/*.dll
 .DS_Store
 vignettes/*.html
 vignettes/*.R
+vignettes/.build.timestamp

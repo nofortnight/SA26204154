@@ -19,12 +19,13 @@ CRSP monthly stock file and the Fama-French data library, aligned to
   the historical index membership of the Dow Jones Industrial Average.
 }
 \description{
-A balanced panel of monthly excess returns for the constituents of the Dow
-Jones Industrial Average over January 1977 to December 2016, together with
-the Fama-French three factors. The panel keeps the 31 securities that have a
-complete record over the whole evaluation window; a security enters the
-panel from the first month it belongs to the index and, for this balanced
-subset, stays until the end of the sample.
+A balanced panel of monthly excess returns for 31 securities that were
+constituents of the Dow Jones Industrial Average at some point between
+January 1977 and December 2016, together with the Fama-French three factors.
+The panel keeps the securities with a complete monthly record over the
+window; each series covers all 480 months, including months before the
+security joined the index and after it left. The set is chosen ex post, so
+the panel carries selection bias.
 }
 \examples{
 data(djia30)
