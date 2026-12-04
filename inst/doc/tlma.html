@@ -12,7 +12,7 @@
 
 <meta name="author" content="Ruike Zhang" />
 
-<meta name="date" content="2026-12-03" />
+<meta name="date" content="2026-12-04" />
 
 <title>Tangency-Limited Model Averaging</title>
 
@@ -149,7 +149,7 @@ code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warni
 
 <h1 class="title toc-ignore">Tangency-Limited Model Averaging</h1>
 <h4 class="author">Ruike Zhang</h4>
-<h4 class="date">2026-12-03</h4>
+<h4 class="date">2026-12-04</h4>
 
 
 
@@ -326,21 +326,21 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <tbody>
 <tr class="odd">
 <td align="right">20</td>
-<td align="right">8.5</td>
-<td align="right">1.0</td>
-<td align="right">8.500</td>
+<td align="right">6</td>
+<td align="right">1</td>
+<td align="right">6</td>
 </tr>
 <tr class="even">
 <td align="right">50</td>
-<td align="right">32.0</td>
-<td align="right">2.0</td>
-<td align="right">16.000</td>
+<td align="right">21</td>
+<td align="right">3</td>
+<td align="right">7</td>
 </tr>
 <tr class="odd">
 <td align="right">100</td>
-<td align="right">52.5</td>
-<td align="right">5.5</td>
-<td align="right">9.545</td>
+<td align="right">50</td>
+<td align="right">5</td>
+<td align="right">10</td>
 </tr>
 </tbody>
 </table>
@@ -384,23 +384,23 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 <tbody>
 <tr class="odd">
 <td align="left">equal weights</td>
-<td align="right">0.69</td>
-<td align="right">0.3</td>
+<td align="right">0.98</td>
+<td align="right">0.4</td>
 </tr>
 <tr class="even">
 <td align="left">eight benchmarks</td>
-<td align="right">25.83</td>
-<td align="right">10.9</td>
+<td align="right">24.81</td>
+<td align="right">10.4</td>
 </tr>
 <tr class="odd">
 <td align="left">TLMA, one rule</td>
-<td align="right">92.98</td>
-<td align="right">39.0</td>
+<td align="right">87.38</td>
+<td align="right">36.7</td>
 </tr>
 <tr class="even">
 <td align="left">TLMA, three rules</td>
-<td align="right">88.17</td>
-<td align="right">37.0</td>
+<td align="right">87.14</td>
+<td align="right">36.6</td>
 </tr>
 </tbody>
 </table>
@@ -1160,6 +1160,14 @@ w = c_u v, \qquad w_f = c_f \frac{\hat\Sigma_f^{-1}\hat\mu_f}
 </tbody>
 </table>
 <p><code>tlma_backtest()</code> accepts <code>methods</code>, and the benchmark names it understands are <code>mv_p</code> and <code>mv_ls</code> (the tangency portfolio on the sample and on the shrinkage covariance), <code>gmv_p</code> and <code>gmv_ls</code> (the two minimum-variance portfolios), <code>kz</code> (the three-fund portfolio of Kan and Zhou on the sample moments), <code>factor</code> (the factor tangency position on its own), <code>ew</code> (equal weight) and <code>maxser</code> (the constrained maximum-Sharpe portfolio of the same family as TLMA). All of them are computed from the same window and rescaled to the same risk target.</p>
+<p>The three-fund rule sets</p>
+<p><span class="math display">\[
+w = k_3\Bigl[g_2\hat\Sigma^{-1}\bigl(\hat\mu - \hat\mu_g 1\bigr)
+  + \hat\mu_g\hat\Sigma^{-1}1\Bigr],
+\qquad k_3 = \frac{(h-p-1)(h-p-4)}{h(h-2)},
+\qquad g_2 = \frac{\tilde\psi^2}{\tilde\psi^2 + p/h},
+\]</span></p>
+<p>with <span class="math inline">\(h\)</span> the window length, <span class="math inline">\(p\)</span> the number of assets, <span class="math inline">\(\hat\mu_g\)</span> the expected excess return of the global minimum-variance portfolio and <span class="math inline">\(\tilde\psi^2\)</span> the adjusted slope of the frontier asymptote. Every coefficient is evaluated on the window’s sample moments.</p>
 </div>
 
 
