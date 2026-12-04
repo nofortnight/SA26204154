@@ -9,8 +9,8 @@ carries the eleven homework assignments of the semester as a second vignette.
 ## Installation
 
 ```r
-# install.packages("remotes")
-remotes::install_github("Nofortnight/SA26204154")
+# install.packages("devtools")
+devtools::install_github("Nofortnight/SA26204154")
 ```
 
 The package contains compiled code, so a working toolchain is needed for a source
