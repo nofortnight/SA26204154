@@ -695,3 +695,17 @@ three-fund portfolio of Kan and Zhou on the sample moments), `factor` (the facto
 own), `ew` (equal weight) and `maxser` (the constrained maximum-Sharpe portfolio of
 the same family as TLMA). All of them are computed from the same window and rescaled
 to the same risk target.
+
+The three-fund rule sets
+
+$$
+w = k_3\Bigl[g_2\hat\Sigma^{-1}\bigl(\hat\mu - \hat\mu_g 1\bigr)
+  + \hat\mu_g\hat\Sigma^{-1}1\Bigr],
+\qquad k_3 = \frac{(h-p-1)(h-p-4)}{h(h-2)},
+\qquad g_2 = \frac{\tilde\psi^2}{\tilde\psi^2 + p/h},
+$$
+
+with $h$ the window length, $p$ the number of assets, $\hat\mu_g$ the expected
+excess return of the global minimum-variance portfolio and $\tilde\psi^2$ the
+adjusted slope of the frontier asymptote. Every coefficient is evaluated on the
+window's sample moments.

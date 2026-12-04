@@ -16,6 +16,10 @@
 #' @useDynLib SA26204154, .registration = TRUE
 #' @importFrom Rcpp evalCpp
 #' @importFrom stats cov sd
+#' @import ggplot2
+#' @import microbenchmark
+#' @importFrom knitr opts_chunk kable
+#' @importFrom rmarkdown html_vignette
 #' @keywords internal
 "_PACKAGE"
 
@@ -81,13 +85,8 @@ NULL
 #' round(100 * colMeans(ff100$R)[1:5], 2)
 NULL
 
-# ---------------------------------------------------------------------------
-# Internal helpers (not part of the user-level interface)
-# ---------------------------------------------------------------------------
-
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
-# Evaluate expr with a temporary RNG seed, restoring the caller's stream.
 .with_seed <- function(seed, expr) {
   if (is.null(seed)) return(expr)
   if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
@@ -100,7 +99,6 @@ NULL
   expr
 }
 
-# Validate and coerce a return panel.
 .check_returns <- function(R) {
   R <- as.matrix(R)
   if (!is.numeric(R)) stop("'R' must be a numeric matrix of returns")
@@ -110,7 +108,6 @@ NULL
   R
 }
 
-# Ledoit-Wolf shrinkage of the sample covariance towards a scaled identity.
 .lw_cov <- function(X) {
   n <- nrow(X)
   p <- ncol(X)
@@ -130,23 +127,21 @@ NULL
   (Sig + t(Sig)) / 2
 }
 
-# Raw mean-variance solution, allowed to take short positions.
 .mv_solve <- function(mu, Sigma) {
   p <- length(mu)
   w <- tryCatch(
     as.numeric(solve(Sigma + diag(1e-10, p), mu)),
-    error = function(e) as.numeric(MASS_ginv(Sigma) %*% mu)
+    error = function(e) as.numeric(.pinv(Sigma) %*% mu)
   )
   w[!is.finite(w)] <- 0
   w
 }
 
-# Non-negative tangency direction, normalised to sum to one.
 .mv_direction <- function(mu, Sigma) {
   p <- length(mu)
   w <- tryCatch(
     as.numeric(solve(Sigma + diag(1e-8, p), mu)),
-    error = function(e) as.numeric(MASS_ginv(Sigma) %*% mu)
+    error = function(e) as.numeric(.pinv(Sigma) %*% mu)
   )
   w[!is.finite(w)] <- 0
   w <- pmax(w, 0)
@@ -154,8 +149,7 @@ NULL
   w / sum(w)
 }
 
-# Fallback pseudo-inverse used only when the linear solve fails.
-MASS_ginv <- function(A) {
+.pinv <- function(A) {
   s <- svd(A)
   tol <- max(dim(A)) * max(s$d) * .Machine$double.eps
   pos <- s$d > tol
@@ -163,7 +157,6 @@ MASS_ginv <- function(A) {
   s$v[, pos, drop = FALSE] %*% (t(s$u[, pos, drop = FALSE]) / s$d[pos])
 }
 
-# Sharpe-ratio proportional direction: q_j proportional to mu_j / sd_j, clipped at zero.
 .sr_direction <- function(mu, Sigma) {
   s <- sqrt(pmax(diag(Sigma), 1e-12))
   q <- pmax(mu / s, 0)
@@ -171,21 +164,17 @@ MASS_ginv <- function(A) {
   q / sum(q)
 }
 
-# Rescale a direction so that its ex-ante risk equals target.
 .scale_to_risk <- function(v, Sigma, target) {
   risk <- sqrt(as.numeric(crossprod(v, Sigma %*% v)))
   if (!is.finite(risk) || risk < 1e-12) return(v)
   v * target / risk
 }
 
-# Geometric penalty grid from the null penalty downwards.
 .penalty_grid <- function(lam_max, nlambda, ratio = 1e-3) {
   if (!is.finite(lam_max) || lam_max <= 0) return(1e-8)
   exp(seq(log(lam_max), log(lam_max * ratio), length.out = nlambda))
 }
 
-# Choose the lasso penalty by cross-validated calibration of the realised
-# risk, or as a fixed fraction of the null penalty.
 .select_lambda <- function(X, y, lambda_rule, relambda, nlambda, nfold) {
   lam_max <- lasso_lambda_max_cpp(X, y)
   if (lambda_rule == "relative") return(relambda * lam_max)
@@ -207,7 +196,6 @@ MASS_ginv <- function(A) {
   exp(mean(log(best)))
 }
 
-# Random asset subpools, one per candidate portfolio.
 .make_subsets <- function(N, m, B, seed) {
   .with_seed(seed, {
     out <- matrix(0L, m, B)
@@ -216,7 +204,6 @@ MASS_ginv <- function(A) {
   })
 }
 
-# Build the shared candidate library and both aggregation layers.
 .tlma_family <- function(R, m, B, G, lam, rc, shrinkage = TRUE, seed = NULL) {
   T <- nrow(R)
   N <- ncol(R)
@@ -252,7 +239,6 @@ MASS_ginv <- function(A) {
   list(V = V, CR = CR, GR = GR, A = A, gid = gid, G = G)
 }
 
-# Outer layer weights for one aggregation rule.
 .outer_weights <- function(GR, rule) {
   mu <- colMeans(GR)
   Sig <- .lw_cov(GR)
@@ -263,7 +249,6 @@ MASS_ginv <- function(A) {
   )
 }
 
-# Moments and factor projection used by every method at one estimation date.
 .estimation_inputs <- function(R, F = NULL, shrinkage = TRUE) {
   T <- nrow(R)
   Sig_R <- if (shrinkage) .lw_cov(R) else stats::cov(R)
@@ -290,7 +275,7 @@ MASS_ginv <- function(A) {
   Rc <- R - rep(mu_R, each = T)
   Sff <- crossprod(Fc) + diag(1e-10, K)
   Beta <- tryCatch(solve(Sff, crossprod(Fc, Rc)),
-                   error = function(e) MASS_ginv(Sff) %*% crossprod(Fc, Rc))
+                   error = function(e) .pinv(Sff) %*% crossprod(Fc, Rc))
   U <- R - F %*% Beta
   dimnames(U) <- dimnames(R)
 
@@ -310,12 +295,10 @@ MASS_ginv <- function(A) {
   out
 }
 
-# Smallest constant-response target that keeps the lasso well posed.
 .rc_from_theta <- function(theta) {
   if (is.finite(theta) && theta > 1e-12) (1 + theta) / sqrt(theta) else 1
 }
 
-# Map a unit-risk residual-space direction to stock and factor positions.
 .portfolio_from_direction <- function(v, inp, risk_target) {
   wf <- NULL
   if (is.null(inp$Beta)) {
@@ -347,9 +330,6 @@ MASS_ginv <- function(A) {
        risk = sqrt(as.numeric(crossprod(all, inp$Sig_all %*% all))))
 }
 
-# Adjusted psi^2, the squared slope of the asymptote to the ex ante
-# minimum-variance frontier (Kan and Zhou 2007). The incomplete-beta correction
-# is evaluated in logs, which keeps it finite at p = 94 and h = 240.
 .kz_psi_adj <- function(psi2, h, p) {
   if (!is.finite(psi2) || psi2 <= 0) return(0)
   a <- (p - 1) / 2
@@ -359,14 +339,6 @@ MASS_ginv <- function(A) {
     2 * exp(((p - 1) / 2) * log(psi2) - ((h - 2) / 2) * log1p(psi2) - lbx) / h
 }
 
-# Kan and Zhou (2007) three-fund portfolio, with the coefficients of the paper
-# and the sample moments they are derived for: a combination of the tangency
-# direction and the minimum-variance direction,
-#   w = k3 * (g2 * Sigma^{-1} (mu - mu_g * 1) + mu_g * Sigma^{-1} 1),
-# where mu_g is the expected excess return of the global minimum-variance
-# portfolio, g2 = psi_a^2 / (psi_a^2 + p / h), and
-# k3 = (h - p - 1)(h - p - 4) / (h (h - 2)). Degenerate cases (singular Sigma,
-# h <= p + 4) return equal weights.
 .kz_weights <- function(mu, Sigma, n_obs) {
   p <- length(mu)
   h <- n_obs
@@ -388,11 +360,6 @@ MASS_ginv <- function(A) {
   w
 }
 
-# Weights of a single stock-only benchmark at one rebalancing date.
-#
-# The "_p" variants use the sample covariance matrix, the "_ls" variants the
-# shrinkage estimate that TLMA uses. The Kan and Zhou rule keeps the sample
-# moments for the estimate and for the risk scaling.
 .benchmark_weights <- function(inp, method, risk_target) {
   N <- ncol(inp$R)
   mu <- colMeans(inp$R)
@@ -412,7 +379,6 @@ MASS_ginv <- function(A) {
        risk = sqrt(as.numeric(crossprod(w, Sig %*% w))))
 }
 
-# Position for one method at one rebalancing date, sharing the candidates.
 .weights_one <- function(inp, method, m, B, G, risk_target, shrinkage, seed,
                          fam = NULL, lam = NULL) {
   N <- ncol(inp$R)
@@ -442,10 +408,6 @@ MASS_ginv <- function(A) {
   }
   .benchmark_weights(inp, method, risk_target)
 }
-
-# ---------------------------------------------------------------------------
-# Exported functions
-# ---------------------------------------------------------------------------
 
 #' Lasso solution path by coordinate descent (R implementation)
 #'
@@ -810,3 +772,25 @@ tlma_backtest <- function(R, F = NULL, window = 60L,
   list(returns = rets, wealth = wealth, stats = stats, weights = wts,
        factor_weights = fwt)
 }
+
+#' Benchmarks of the lasso kernels and the portfolio rules
+#'
+#' @name benchmarks
+#' @description Compares the C++ and R lasso kernels with \code{microbenchmark}
+#'   and runs every portfolio rule that \code{\link{tlma_backtest}()} implements
+#'   on the Dow Jones panel.
+#' @examples
+#' \dontrun{
+#' data(djia30)
+#' y <- rowMeans(djia30$R)
+#' microbenchmark::microbenchmark(
+#'   cpp = lasso_path_cpp(djia30$R, y, c(0.05, 0.02)),
+#'   r = lasso_path_r(djia30$R, y, c(0.05, 0.02)),
+#'   times = 20
+#' )
+#'
+#' bt <- tlma_backtest(djia30$R, djia30$F, window = 60, m = 10, B = 100,
+#'                     G = 10, risk_target = 0.04, seed = 1)
+#' bt$stats
+#' }
+NULL

@@ -6,7 +6,14 @@ export(lasso_path_cpp)
 export(lasso_path_r)
 export(tlma_backtest)
 export(tlma_weights)
+import(ggplot2)
+import(microbenchmark)
 importFrom(Rcpp,evalCpp)
+importFrom(knitr,
+  kable,
+  opts_chunk
+)
+importFrom(rmarkdown,html_vignette)
 importFrom(stats,
   cov,
   sd

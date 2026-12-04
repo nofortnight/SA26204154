@@ -5,21 +5,12 @@
 
 using namespace Rcpp;
 
-// ---------------------------------------------------------------------------
-// Internal helpers
-// ---------------------------------------------------------------------------
-
-// soft-thresholding operator S(z, g) = sign(z) * max(|z| - g, 0)
 static inline double soft_threshold(double z, double g) {
   if (z > g)  return z - g;
   if (z < -g) return z + g;
   return 0.0;
 }
 
-// One coordinate-descent sweep sequence for
-//   min_b  (1 / 2T) * || y - X b ||_2^2 + lambda * || b ||_1
-// with a warm start b. X is not centred and no intercept is fitted: the
-// constant response absorbs it.
 static NumericVector cd_solve(const NumericMatrix& X, const NumericVector& y,
                               double lambda, NumericVector b,
                               int max_iter, double tol) {
@@ -67,7 +58,6 @@ static NumericVector cd_solve(const NumericMatrix& X, const NumericVector& y,
   return b;
 }
 
-// Largest penalty that sets every coefficient to zero.
 static double lambda_max(const NumericMatrix& X, const NumericVector& y) {
   const int n = X.nrow();
   const int p = X.ncol();
@@ -80,10 +70,6 @@ static double lambda_max(const NumericMatrix& X, const NumericVector& y) {
   }
   return out;
 }
-
-// ---------------------------------------------------------------------------
-// Exported functions
-// ---------------------------------------------------------------------------
 
 //' Lasso solution path by coordinate descent (C++ implementation)
 //'
@@ -129,7 +115,6 @@ NumericMatrix lasso_path_cpp(NumericMatrix X, NumericVector y,
     if (lambdas[k] < 0.0) Rcpp::stop("'lambdas' must be non-negative");
   }
 
-  // descending order for warm starts, remembering where each value came from
   std::vector<int> order(m);
   for (int k = 0; k < m; ++k) order[k] = k;
   std::sort(order.begin(), order.end(),

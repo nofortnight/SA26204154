@@ -13,9 +13,7 @@ Description: Implements the two-layer model averaging estimator for
     panel of Dow Jones constituents and on a panel of Fama-French portfolios;
     both panels are included in the package.
 License: GPL (>= 2)
-Depends: R (>= 2.10)
-Imports: Rcpp, stats
-Suggests: knitr, rmarkdown, ggplot2, microbenchmark
+Imports: Rcpp, ggplot2, knitr, microbenchmark, rmarkdown, stats
 LinkingTo: Rcpp
 Encoding: UTF-8
 LazyData: true

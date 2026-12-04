@@ -1,6 +1,7 @@
 ---
 title: "统计计算与优化：课后作业汇编"
 author: "By SA26204154"
+date: "`r Sys.Date()`"
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{统计计算与优化：课后作业汇编}
