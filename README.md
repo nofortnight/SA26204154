@@ -1,22 +1,23 @@
 # SA26204154
 
 R package for the final project of the course in Statistical Computing and
-Optimization. The package implements **two-layer model averaging (TLMA)**, the
-hierarchical aggregation of sparse local portfolios studied in the accompanying
-manuscript, together with the benchmark portfolios it is compared against, and it
-carries the eleven homework assignments of the semester as a second vignette.
+Optimization. It implements two-layer model averaging (TLMA) for
+high-dimensional mean-variance portfolios, together with the benchmark rules it
+is compared with. A second vignette contains the eleven homework assignments of
+the semester.
 
 ## Installation
 
 ```r
 # install.packages("devtools")
-devtools::install_github("Nofortnight/SA26204154")
+devtools::install_github("nofortnight/SA26204154")
 ```
 
-The package contains compiled code, so a working toolchain is needed for a source
-installation; on Windows, Rtools matching the R version is sufficient.
+The package contains compiled code, so a working toolchain is needed to install
+from source. On Windows, the Rtools version matching your R installation is
+sufficient.
 
-## What is inside
+## Package contents
 
 | component | content |
 | --- | --- |
@@ -61,17 +62,17 @@ A prebuilt copy of both vignettes is also in `inst/doc/`.
 
 ## Data
 
-`djia30` is a monthly panel of 31 securities that were Dow Jones Industrial Average
-constituents at some point between January 1977 and December 2016 and have a complete
-return record over the window, with returns in excess of the risk-free rate, together
-with the three Fama-French factors. The set is chosen ex post, so the panel carries
-selection bias, and each series covers months before the security joined the index
-and after it left.
+`djia30` is a monthly panel of 31 securities that were Dow Jones Industrial
+Average constituents at some point between January 1977 and December 2016 and
+have a complete return record over the window. Returns are in excess of the
+risk-free rate, and the three Fama-French factors are included. The set is
+chosen after the fact, so the panel carries selection bias. Each series covers
+months before the security joined the index and after it left.
 
-`ff100` is the wide-cross-section counterpart: the Fama-French 10x10 portfolios
-formed on market equity and book-to-market, 94 of the hundred, over January 1963
-to September 2026, with the three factors. It is the wide cross-section on which
-the two-layer estimator is measured against the classical rules.
+`ff100` is the wider panel: the Fama-French 10x10 portfolios formed on market
+equity and book-to-market, 94 of the hundred, over January 1963 to September
+2026, with the three factors. This is the wide cross-section on which the
+two-layer estimator is compared with the classical rules.
 
 ## License
 

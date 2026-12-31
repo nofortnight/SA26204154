@@ -15,9 +15,9 @@ lasso_lambda_max_cpp(X, y)
 A single non-negative number.
 }
 \description{
-Returns \eqn{\max_j |x_j^\top y| / T}, the smallest penalty that shrinks
-every coordinate-descent coefficient to zero. It is used to build the
-penalty grid in \code{\link{tlma_weights}()}.
+Returns \eqn{\max_j |x_j^\top y| / T}, the penalty at which every
+coefficient of the lasso path is zero. It is used to build the penalty grid
+in \code{\link{tlma_weights}()}.
 }
 \examples{
 set.seed(1)

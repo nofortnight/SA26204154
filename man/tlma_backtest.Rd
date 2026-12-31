@@ -37,17 +37,17 @@ factors only, and the remaining benchmarks stay stock-only.}
 
 \item{methods}{Character vector of methods to evaluate. \code{"tlma_mv"},
 \code{"tlma_sr"} and \code{"tlma_ew"} are the three aggregation rules of
-the two-layer estimator; \code{"maxser"} is the single-pool
-constant-response lasso of the same family; \code{"mv_p"} and
-\code{"mv_ls"} are the tangency portfolio built on the sample and on the
-shrinkage covariance; \code{"gmv_p"} and \code{"gmv_ls"} are the two
-minimum-variance portfolios; \code{"kz"} is the Kan and Zhou (2007)
-three-fund portfolio, estimated on the sample moments; \code{"factor"} holds the factor tangency position
-with no stock exposure; and \code{"ew"} is equal weight.
-The two plug-in rules \code{"mv_p"} and \code{"gmv_p"}
-invert the sample covariance and are only defined when
-\code{window} exceeds the number of assets; when it does not,
-they are dropped from the run with a warning.}
+the two-layer estimator. \code{"maxser"} is the single-pool
+constant-response lasso of the same family, \code{"mv_p"} and
+\code{"mv_ls"} are the tangency portfolios built on the sample and on the
+shrinkage covariance, \code{"gmv_p"} and \code{"gmv_ls"} are the two
+minimum-variance portfolios, and \code{"kz"} is the Kan and Zhou (2007)
+three-fund portfolio on the sample moments. \code{"factor"} holds the
+factor tangency position with no stock exposure, and \code{"ew"} is equal
+weight. The two plug-in rules \code{"mv_p"} and \code{"gmv_p"} invert the
+sample covariance and are only defined when \code{window} exceeds the
+number of assets; when it does not, they are dropped from the run with a
+warning.}
 
 \item{m}{Size of each random asset subpool.}
 
@@ -90,12 +90,12 @@ A list with components
 }
 }
 \description{
-Re-estimates the portfolio weights every period on a rolling window of past
-returns and records the out-of-sample return of each method on the following
+Re-estimates portfolio weights each period from a rolling window of past
+returns and records the out-of-sample return of every method in the next
 period. The candidate library is generated once per rebalancing date and
-shared by the three TLMA rules, so that the comparison isolates the effect
-of the aggregation rule; every benchmark is estimated from the same window
-and rescaled to the same risk target.
+shared by the three TLMA rules, so the comparison isolates the effect of the
+aggregation rule. Every benchmark uses the same window and is rescaled to the
+same risk target.
 }
 \examples{
 \dontrun{

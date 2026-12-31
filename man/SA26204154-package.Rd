@@ -8,20 +8,20 @@
 \description{
 The package implements the two-layer model averaging (TLMA) estimator for
 high-dimensional mean-variance portfolios. Candidate portfolios are built by
-solving a constant-response lasso on many small random asset subpools, and
-the candidates are combined in two layers: a mean-variance rule inside each
-group of candidates and a mean-variance, Sharpe-ratio or equal-weight rule
-across groups. The lasso kernel is written in C++ and exported through
-Rcpp; a pure R implementation of the same solver is provided for
-comparison. A rolling backtest function compares TLMA with classical
-benchmarks on the same return panel, and the package ships two monthly
-panels for illustration: Dow Jones constituents and Fama-French portfolios.
+solving a constant-response lasso on small random asset subpools, then
+combined in two layers: a mean-variance rule within each group of candidates
+and a mean-variance, Sharpe-ratio or equal-weight rule across groups. The
+lasso kernel is written in C++ and exported through Rcpp; a pure R version of
+the same solver is included for comparison. A rolling backtest function
+compares TLMA with classical benchmarks on the same return panel. The package
+also ships two monthly panels, Dow Jones constituents and Fama-French
+portfolios.
 }
 \seealso{
 Useful links:
 \itemize{
-  \item \url{http://github.com/Nofortnight/SA26204154}
-  \item Report bugs at \url{http://github.com/Nofortnight/SA26204154/issues}
+  \item \url{http://github.com/nofortnight/SA26204154}
+  \item Report bugs at \url{http://github.com/nofortnight/SA26204154/issues}
 }
 
 }

@@ -21,9 +21,9 @@ lasso_fit_cpp(X, y, lambda, max_iter = 1000L, tol = 1e-07)
 A numeric vector of length \eqn{p} with the fitted coefficients.
 }
 \description{
-Small wrapper around the coordinate-descent solver used by
-\code{\link{tlma_weights}()} and \code{\link{tlma_backtest}()} when the penalty is fixed and only
-one solution is needed.
+A single fit at a fixed penalty, using the coordinate-descent solver called by
+\code{\link{tlma_weights}()} and \code{\link{tlma_backtest}()} when only one
+solution is needed.
 }
 \examples{
 set.seed(1)

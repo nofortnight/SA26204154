@@ -24,13 +24,12 @@ Kenneth R. French Data Library,
 }
 \description{
 A balanced panel of monthly value-weighted returns for the hundred
-portfolios formed on market equity and book-to-market, together with the
-three Fama-French factors. The panel starts in January 1963, where the
-hundred portfolios begin, and keeps the 94 portfolios whose record has no
-missing month; the six dropped portfolios carry the library's missing-value
-code, -99.99, in at least one month. It is the wide-cross-section
-counterpart to \code{\link{djia30}}: 94 portfolios instead of 31, and 765
-months instead of 480.
+portfolios formed on market equity and book-to-market, together with the three
+Fama-French factors. The panel starts in January 1963 and keeps the 94
+portfolios whose record has no missing month; the six dropped portfolios carry
+the library's missing-value code, -99.99, in at least one month. This is the
+wide cross-section counterpart of \code{\link{djia30}}: 94 portfolios rather
+than 31 and 765 months rather than 480.
 }
 \examples{
 data(ff100)

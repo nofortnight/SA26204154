@@ -5,7 +5,7 @@
 \title{Benchmarks of the lasso kernels and the portfolio rules}
 \description{
 Compares the C++ and R lasso kernels with \code{microbenchmark}
-  and runs every portfolio rule that \code{\link{tlma_backtest}()} implements
+  and runs every portfolio rule implemented by \code{\link{tlma_backtest}()}
   on the Dow Jones panel.
 }
 \examples{

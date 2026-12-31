@@ -12,7 +12,7 @@
 
 <meta name="author" content="By SA26204154" />
 
-<meta name="date" content="2026-12-04" />
+<meta name="date" content="2026-12-31" />
 
 <title>统计计算与优化：课后作业汇编</title>
 
@@ -149,14 +149,14 @@ code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warni
 
 <h1 class="title toc-ignore">统计计算与优化：课后作业汇编</h1>
 <h4 class="author">By SA26204154</h4>
-<h4 class="date">2026-12-04</h4>
+<h4 class="date">2026-12-31</h4>
 
 
 
-<p>本文件收录本学期十一次课后作业。每份作业都按题目顺序重写了代码与说明，全部结果在编译时现场重算， 不依赖任何外部数据文件、图片或预先保存的对象；随机种子只在开头设定一次，因此各题的模拟结果每次编译都相同。</p>
+<p>本文件收录本学期十一次课后作业。每份作业都按题目顺序给出代码与说明，全部结果在编译时重算，不引用外部数据文件、图片或预先保存的对象。随机种子只在开头设定一次，各题的模拟结果每次编译都相同。</p>
 <div id="用-knitr-写一个包含中文文本图表和数学公式的短文档" class="section level2">
 <h2>2026-09-08：用 knitr 写一个包含中文文本、图、表和数学公式的短文档</h2>
-<p>题目要求用 knitr 写一个短文档，其中同时出现中文文本、图、表和数学公式；下面以 iris 数据集中鸢尾花种类与花瓣长度的关系为例完成。</p>
+<p>第一题要求用 knitr 写一份短文档，包含中文文本、图、表和数学公式。下面以 iris 数据集中的鸢尾花种类与花瓣长度为例。</p>
 <div id="目标" class="section level3">
 <h3>1. 目标</h3>
 <p>分析 iris 数据集中鸢尾花种类与花瓣长度之间的关系，数据取自 R 自带的 iris。</p>
@@ -257,7 +257,7 @@ Y_{ij} = \mu + \alpha_i + \varepsilon_{ij}
 </div>
 <div id="逆变换法接受-拒绝法与混合分布的随机模拟" class="section level2">
 <h2>2026-09-15：逆变换法、接受-拒绝法与混合分布的随机模拟</h2>
-<p>题目要求用逆变换法生成标准 Laplace 分布与给定离散分布的样本、用接受-拒绝法生成 Beta(3,2) 样本，并模拟正态位置混合分布与 Exponential-Gamma 混合分布。</p>
+<p>本题用逆变换法生成标准 Laplace 分布和给定离散分布的样本，用接受-拒绝法生成 Beta(3,2) 样本，并模拟正态位置混合分布与 Exponential-Gamma 混合分布。</p>
 <div id="laplace-分布的逆变换抽样" class="section level3">
 <h3>3.2 Laplace 分布的逆变换抽样</h3>
 <p>标准 Laplace 分布的密度为</p>
@@ -630,7 +630,7 @@ f_Y(y)=\frac{r\beta^{r}}{(\beta+y)^{r+1}}, \qquad y&gt;0,
 </div>
 <div id="蒙特卡洛积分方差缩减与随机快速排序的复杂度验证" class="section level2">
 <h2>2026-09-22：蒙特卡洛积分、方差缩减与随机快速排序的复杂度验证</h2>
-<p>题目要求用 Monte Carlo 方法估计 Beta(3,3) 的分布函数、推导反变量法的方差缩减比例、比较两种重要抽样函数、给出分层重要抽样估计，并验证随机快速排序的平均运行时间与 <span class="math inline">\(n\log n\)</span> 成正比。</p>
+<p>本题用 Monte Carlo 方法估计 Beta(3,3) 的分布函数，推导反变量法的方差缩减比例，比较两种重要抽样函数，给出分层重要抽样估计，并验证随机快速排序的平均运行时间与 <span class="math inline">\(n\log n\)</span> 成正比。</p>
 <div id="beta33-分布函数的-monte-carlo-估计" class="section level3">
 <h3>6.4 Beta(3,3) 分布函数的 Monte Carlo 估计</h3>
 <p>Beta<span class="math inline">\((3,3)\)</span> 的密度为 <span class="math inline">\(f(t)=30t^2(1-t)^2\)</span>，<span class="math inline">\(0&lt;t&lt;1\)</span>。对给定的 <span class="math inline">\(x\in(0,1)\)</span>，令 <span class="math inline">\(U\sim\operatorname{Unif}(0,x)\)</span>，则</p>
@@ -1177,12 +1177,12 @@ f_{3,j}(x)=\frac{f_3(x)}{p_j}=\frac{e^{-x}}{e^{-(j-1)/5}-e^{-j/5}}, \qquad x\in 
 </tbody>
 </table>
 <p>真实积分值为 <span class="math inline">\(\theta\approx 0.52479714\)</span>，两种方法的平均估计值都很接近它。理论方差降低约 96.69%，理论标准误降低约 81.80%，与 500 次重复实验的经验标准差给出的结论一致。教材 Example 6.11 的一次 10000 次模拟给出 <span class="math inline">\(\widehat{\theta}=0.5250698759\)</span>、<span class="math inline">\(\operatorname{SE}(\widehat{\theta})=0.0009658794\)</span>，与本题普通重要抽样的经验标准差处于同一水平，而分层设计进一步显著降低了波动。</p>
-<p>这里的方差降低来自分层设计：每个等长区间使用自己的 <span class="math inline">\(p_j\)</span> 作为权重，并在该区间内使用对应的条件密度。五个等长区间在 <span class="math inline">\(f_3\)</span> 下的概率分别为 0.2867637、0.2347823、0.1922235、0.1573793 和 0.1288512，并不相等；若把它们错误地视为等概率层，估计量就不再对应上述分层重要抽样公式。</p>
+<p>方差降低来自分层设计：每个等长区间使用自己的 <span class="math inline">\(p_j\)</span> 作为权重，并在该区间内使用对应的条件密度。五个等长区间在 <span class="math inline">\(f_3\)</span> 下的概率分别为 0.2867637、0.2347823、0.1922235、0.1573793 和 0.1288512，并不相等；若把它们错误地视为等概率层，估计量就不再对应上述分层重要抽样公式。</p>
 </div>
 <div id="随机快速排序的平均时间复杂度" class="section level3">
 <h3>随机快速排序的平均时间复杂度</h3>
 <p>题目要求对 <span class="math inline">\(n=10^4,2\times10^4,4\times10^4,6\times10^4,8\times10^4\)</span> 用 <code>sample()</code> 得到 <span class="math inline">\(1,\ldots,n\)</span> 的随机排列，用 <code>sort(..., method = &quot;quick&quot;)</code> 排序，每个 <span class="math inline">\(n\)</span> 重复实验 100 次得到平均排序时间 <span class="math inline">\(a_n\)</span>，再以 <span class="math inline">\(t_n=n\log n\)</span> 为自变量、<span class="math inline">\(a_n\)</span> 为因变量做线性回归并作图。</p>
-<p>快速排序的平均时间复杂度为 <span class="math inline">\(O(n\log n)\)</span>。一次排序只有毫秒级耗时，单次计时容易受计时分辨率和系统状态影响，因此每次计时连续排序若干批再除以批数；随机排列在计时开始之前生成，测到的只是排序本身。为控制编译时间，下面的重复次数取 30，每批排序 20 次。</p>
+<p>快速排序的平均时间复杂度为 <span class="math inline">\(O(n\log n)\)</span>。一次排序只有毫秒级耗时，单次计时容易受计时分辨率和系统状态影响。每次计时连续排序若干批再除以批数，随机排列在计时前生成，测到的只是排序本身。为缩短编译时间，重复次数取 30，每批排序 20 次。</p>
 <div class="sourceCode" id="cb32"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>n_values <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">10000</span>, <span class="dv">20000</span>, <span class="dv">40000</span>, <span class="dv">60000</span>, <span class="dv">80000</span>)</span>
 <span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>B <span class="ot">&lt;-</span> <span class="dv">30</span></span>
@@ -1270,37 +1270,37 @@ f_{3,j}(x)=\frac{f_3(x)}{p_j}=\frac{e^{-x}}{e^{-(j-1)/5}-e^{-j/5}}, \qquad x\in 
 <tr class="odd">
 <td align="right">10000</td>
 <td align="right">92103.4</td>
-<td align="right">0.000550000</td>
-<td align="right">0.0004224314</td>
-<td align="right">5.972e-09</td>
+<td align="right">0.0007333333</td>
+<td align="right">0.0003651484</td>
+<td align="right">7.962e-09</td>
 </tr>
 <tr class="even">
 <td align="right">20000</td>
 <td align="right">198069.8</td>
-<td align="right">0.001050000</td>
-<td align="right">0.0004614445</td>
-<td align="right">5.301e-09</td>
+<td align="right">0.0014666667</td>
+<td align="right">0.0004901325</td>
+<td align="right">7.405e-09</td>
 </tr>
 <tr class="odd">
 <td align="right">40000</td>
 <td align="right">423865.4</td>
-<td align="right">0.001916667</td>
-<td align="right">0.0004169539</td>
-<td align="right">4.522e-09</td>
+<td align="right">0.0027333333</td>
+<td align="right">0.0006260623</td>
+<td align="right">6.449e-09</td>
 </tr>
 <tr class="even">
 <td align="right">60000</td>
 <td align="right">660126.0</td>
-<td align="right">0.003266667</td>
-<td align="right">0.0003651484</td>
-<td align="right">4.949e-09</td>
+<td align="right">0.0041166667</td>
+<td align="right">0.0005031510</td>
+<td align="right">6.236e-09</td>
 </tr>
 <tr class="odd">
 <td align="right">80000</td>
 <td align="right">903182.6</td>
-<td align="right">0.004450000</td>
-<td align="right">0.0004224314</td>
-<td align="right">4.927e-09</td>
+<td align="right">0.0052833333</td>
+<td align="right">0.0005200022</td>
+<td align="right">5.850e-09</td>
 </tr>
 </tbody>
 </table>
@@ -1354,17 +1354,17 @@ f_{3,j}(x)=\frac{f_3(x)}{p_j}=\frac{e^{-x}}{e^{-(j-1)/5}-e^{-j/5}}, \qquad x\in 
 <tbody>
 <tr class="odd">
 <td align="left">(Intercept)</td>
-<td align="left">4.968864e-05</td>
-<td align="left">9.411787e-05</td>
-<td align="right">0.5279406</td>
-<td align="left">6.340990e-01</td>
+<td align="left">3.114190e-04</td>
+<td align="left">8.487974e-05</td>
+<td align="right">3.668944</td>
+<td align="left">3.502584e-02</td>
 </tr>
 <tr class="even">
 <td align="left">n_log_n</td>
-<td align="left">4.823547e-09</td>
-<td align="left">1.730575e-10</td>
-<td align="right">27.8725104</td>
-<td align="left">1.013756e-04</td>
+<td align="left">5.610141e-09</td>
+<td align="left">1.560710e-10</td>
+<td align="right">35.946073</td>
+<td align="left">4.734866e-05</td>
 </tr>
 </tbody>
 </table>
@@ -1381,7 +1381,7 @@ f_{3,j}(x)=\frac{f_3(x)}{p_j}=\frac{e^{-x}}{e^{-(j-1)/5}-e^{-j/5}}, \qquad x\in 
 <span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>  qsort_fit,</span>
 <span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">lwd =</span> <span class="dv">2</span></span>
 <span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
-<p><img src="data:image/png;base64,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" alt width="90%" style="display: block; margin: auto;" /></p>
+<p><img src="data:image/png;base64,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" alt width="90%" style="display: block; margin: auto;" /></p>
 <p>图中的五个观测点整体贴近回归直线。还可以观察 <span class="math inline">\(a_n/(n\log n)\)</span> 的变化。</p>
 <div class="sourceCode" id="cb35"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>ratio_table <span class="ot">&lt;-</span> qsort_result[, <span class="fu">c</span>(</span>
 <span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>  <span class="st">&quot;n&quot;</span>,</span>
@@ -1408,42 +1408,42 @@ f_{3,j}(x)=\frac{f_3(x)}{p_j}=\frac{e^{-x}}{e^{-(j-1)/5}-e^{-j/5}}, \qquad x\in 
 <tbody>
 <tr class="odd">
 <td align="right">10000</td>
-<td align="right">0.000550000</td>
+<td align="right">0.0007333333</td>
 <td align="right">92103.4</td>
-<td align="right">5.972e-09</td>
+<td align="right">7.962e-09</td>
 </tr>
 <tr class="even">
 <td align="right">20000</td>
-<td align="right">0.001050000</td>
+<td align="right">0.0014666667</td>
 <td align="right">198069.8</td>
-<td align="right">5.301e-09</td>
+<td align="right">7.405e-09</td>
 </tr>
 <tr class="odd">
 <td align="right">40000</td>
-<td align="right">0.001916667</td>
+<td align="right">0.0027333333</td>
 <td align="right">423865.4</td>
-<td align="right">4.522e-09</td>
+<td align="right">6.449e-09</td>
 </tr>
 <tr class="even">
 <td align="right">60000</td>
-<td align="right">0.003266667</td>
+<td align="right">0.0041166667</td>
 <td align="right">660126.0</td>
-<td align="right">4.949e-09</td>
+<td align="right">6.236e-09</td>
 </tr>
 <tr class="odd">
 <td align="right">80000</td>
-<td align="right">0.004450000</td>
+<td align="right">0.0052833333</td>
 <td align="right">903182.6</td>
-<td align="right">4.927e-09</td>
+<td align="right">5.850e-09</td>
 </tr>
 </tbody>
 </table>
-<p>回归模型为 <span class="math inline">\(a_n=\beta_0+\beta_1 n\log n+\varepsilon_n\)</span>，<span class="math inline">\(R^2\)</span> 为 0.9962，斜率估计值为 4.824e-09（<span class="math inline">\(p\)</span> 值 1.01e-04），截距估计值为 4.969e-05。平均排序时间与 <span class="math inline">\(n\log n\)</span> 呈现很强的线性关系，斜率显著不为 0。<span class="math inline">\(a_n/(n\log n)\)</span> 在 <span class="math inline">\(10^{-9}\)</span> 量级上波动，没有随 <span class="math inline">\(n\)</span> 增大而系统上升，说明在本次实验的规模范围内时间增长与 <span class="math inline">\(n\log n\)</span> 的关系比较稳定；比值的残余波动与计时分辨率以及机器负载有关。</p>
+<p>回归模型为 <span class="math inline">\(a_n=\beta_0+\beta_1 n\log n+\varepsilon_n\)</span>，<span class="math inline">\(R^2\)</span> 为 0.9977，斜率估计值为 5.610e-09（<span class="math inline">\(p\)</span> 值 4.73e-05），截距估计值为 3.114e-04。平均排序时间与 <span class="math inline">\(n\log n\)</span> 呈现很强的线性关系，斜率显著不为 0。<span class="math inline">\(a_n/(n\log n)\)</span> 在 <span class="math inline">\(10^{-9}\)</span> 量级上波动，没有随 <span class="math inline">\(n\)</span> 增大而系统上升，说明在本次实验的规模范围内时间增长与 <span class="math inline">\(n\log n\)</span> 的关系比较稳定；比值的残余波动与计时分辨率以及机器负载有关。</p>
 </div>
 </div>
 <div id="假设检验的功效覆盖率与第一类错误率" class="section level2">
 <h2>2026-09-29：假设检验的功效、覆盖率与第一类错误率</h2>
-<p>本节全部是 Monte Carlo 实验：给定总体分布和样本量，重复抽样、算检验统计量，再用拒绝频率近似功效、覆盖率或第一类错误率。所有概率型结论都带蒙特卡洛误差，<span class="math inline">\(m\)</span> 次独立重复下频率的标准误为 <span class="math inline">\(\sqrt{p(1-p)/m}\)</span>，正文报结果时随时用它判断差异是否显著。</p>
+<p>本节全部是 Monte Carlo 实验：给定总体分布和样本量，重复抽样并计算检验统计量，再用拒绝频率近似功效、覆盖率或第一类错误率。所有结果都伴随蒙特卡洛误差，<span class="math inline">\(m\)</span> 次独立重复下频率的标准误为 <span class="math inline">\(\sqrt{p(1-p)/m}\)</span>，正文用这一标准误判断差异是否超出随机波动。</p>
 <div id="一单侧-t-检验的功效曲线" class="section level3">
 <h3>一、单侧 t 检验的功效曲线</h3>
 <p>检验 <span class="math inline">\(H_0:\mu=500\)</span> 对 <span class="math inline">\(H_1:\mu&gt;500\)</span>，总体 <span class="math inline">\(\mathrm{N}(\mu_1,100^2)\)</span>，统计量</p>
@@ -1489,7 +1489,7 @@ t=\frac{\bar X-500}{S/\sqrt{n}},\qquad \text{拒绝域 } t&gt;t_{1-\alpha}(n-1),
 <span id="cb38-13"><a href="#cb38-13" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">&quot;bottomright&quot;</span>, <span class="at">legend =</span> <span class="fu">paste0</span>(<span class="st">&quot;n = &quot;</span>, n_values),</span>
 <span id="cb38-14"><a href="#cb38-14" aria-hidden="true" tabindex="-1"></a>       <span class="at">lty =</span> line_types, <span class="at">lwd =</span> <span class="dv">2</span>, <span class="at">bty =</span> <span class="st">&quot;n&quot;</span>, <span class="at">title =</span> <span class="st">&quot;样本量&quot;</span>)</span></code></pre></div>
 <p><img src="data:image/png;base64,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" alt width="90%" style="display: block; margin: auto;" /></p>
-<p>曲线在 <span class="math inline">\(\mu_1=500\)</span> 处都接近 <span class="math inline">\(0.05\)</span>——此时 t 检验的精确水平就是 <span class="math inline">\(\alpha\)</span>——随后随 <span class="math inline">\(\mu_1\)</span> 增大单调上升，<span class="math inline">\(n\)</span> 越大上升越陡：<span class="math inline">\(n=50\)</span> 时 <span class="math inline">\(\mu_1=520\)</span>（效应量 <span class="math inline">\(0.2\sigma\)</span>）功效已过半，<span class="math inline">\(n=10\)</span> 要到 <span class="math inline">\(\mu_1\approx550\)</span> 才过半。</p>
+<p>曲线在 <span class="math inline">\(\mu_1=500\)</span> 处都接近 <span class="math inline">\(0.05\)</span>（此时 t 检验的精确水平为 <span class="math inline">\(\alpha\)</span>），随后随 <span class="math inline">\(\mu_1\)</span> 增大单调上升，<span class="math inline">\(n\)</span> 越大上升越陡：<span class="math inline">\(n=50\)</span> 时 <span class="math inline">\(\mu_1=520\)</span>（效应量 <span class="math inline">\(0.2\sigma\)</span>）功效已过半，<span class="math inline">\(n=10\)</span> 要到 <span class="math inline">\(\mu_1\approx550\)</span> 才过半。</p>
 </div>
 <div id="二chi22-总体均值的-t-区间覆盖率" class="section level3">
 <h3>二、<span class="math inline">\(\chi^2(2)\)</span> 总体均值的 t 区间覆盖率</h3>
@@ -1635,7 +1635,7 @@ H_0:\ p=0.05 \quad\text{对}\quad H_1:\ p\ne 0.05 .
 </div>
 <div id="多重检验校正重抽样与主成分方差比" class="section level2">
 <h2>2026-10-10：多重检验校正、重抽样与主成分方差比</h2>
-<p>本节三项任务都走同一条路子：先由已知总体生成数据，再用 Monte Carlo 或 Bootstrap 评估某个统计量的性质。为让本文档自成一体，三段的中间结果都在同一个 chunk 内用内存对象传递，不经过任何中间文件。</p>
+<p>本节三项任务都先由已知总体生成数据，再用 Monte Carlo 或 Bootstrap 评估统计量的性质。三段在同一 chunk 内以内存对象传递中间结果，不写入中间文件。</p>
 <div id="一fwer-与-fdr-的蒙特卡洛比较" class="section level3">
 <h3>一、FWER 与 FDR 的蒙特卡洛比较</h3>
 <p>同时做 <span class="math inline">\(N=1000\)</span> 个检验，其中 <span class="math inline">\(n_0=950\)</span> 个零假设为真，其 <span class="math inline">\(p\)</span> 值服从 <span class="math inline">\(U(0,1)\)</span>；其余 <span class="math inline">\(50\)</span> 个备择为真，<span class="math inline">\(p\)</span> 值服从 <span class="math inline">\(\mathrm{Beta}(0.1,1)\)</span>，因此备择检验的 <span class="math inline">\(p\)</span> 值系统偏小。每次重复里按 <span class="math inline">\(\alpha=0.1\)</span> 分别用 Bonferroni 与 Benjamini–Hochberg（B-H）做校正，并记录</p>
@@ -1663,7 +1663,7 @@ H_0:\ p=0.05 \quad\text{对}\quad H_1:\ p\ne 0.05 .
 <span id="cb52-16"><a href="#cb52-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">FDR  =</span> <span class="cf">if</span> (R <span class="sc">==</span> <span class="dv">0</span>) <span class="dv">0</span> <span class="cf">else</span> V <span class="sc">/</span> R,</span>
 <span id="cb52-17"><a href="#cb52-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">TPR  =</span> S <span class="sc">/</span> <span class="fu">sum</span>(<span class="sc">!</span>is_null))</span>
 <span id="cb52-18"><a href="#cb52-18" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
-<p>为控制编译时间，重复次数取 2000。此时 FWER 的蒙特卡洛标准误约为 <span class="math inline">\(\sqrt{0.1\times 0.9/2000}\approx 0.007\)</span>，足够分辨两种校正方法的差别。</p>
+<p>为缩短编译时间，重复次数取 2000。此时 FWER 的蒙特卡洛标准误约为 <span class="math inline">\(\sqrt{0.1\times 0.9/2000}\approx 0.007\)</span>，足以分辨两种校正方法的差别。</p>
 <div class="sourceCode" id="cb53"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a>sim <span class="ot">&lt;-</span> <span class="fu">simulate_pvalues</span>()</span>
 <span id="cb53-2"><a href="#cb53-2" aria-hidden="true" tabindex="-1"></a>n_rep <span class="ot">&lt;-</span> <span class="fu">nrow</span>(sim<span class="sc">$</span>p_values)</span>
 <span id="cb53-3"><a href="#cb53-3" aria-hidden="true" tabindex="-1"></a>rates <span class="ot">&lt;-</span> <span class="fu">matrix</span>(</span>
@@ -1715,7 +1715,7 @@ H_0:\ p=0.05 \quad\text{对}\quad H_1:\ p\ne 0.05 .
 </tr>
 </tbody>
 </table>
-<p>读表要点：Bonferroni 的 FWER 为 <span class="math inline">\(0.09\)</span>，低于名义水平 <span class="math inline">\(0.1\)</span>，说明它确实把“至少犯一次错”的概率压在水平线以内；代价是每个 <span class="math inline">\(p\)</span> 值都要乘上 <span class="math inline">\(1000\)</span>，阈值低到 <span class="math inline">\(10^{-4}\)</span>，TPR 只有 <span class="math inline">\(0.40\)</span>。B-H 的 FWER 高达 <span class="math inline">\(0.94\)</span>——几乎必然至少犯一次错——但 FDR 被控制在 <span class="math inline">\(0.095\)</span>，TPR 升到 <span class="math inline">\(0.56\)</span>。两种方法的 FDR 相差一个量级（<span class="math inline">\(0.005\)</span> 对 <span class="math inline">\(0.095\)</span>），这正是“控制错误发现比例而非错误发现概率”换来的功效。</p>
+<p>表中，Bonferroni 的 FWER 为 <span class="math inline">\(0.09\)</span>，低于名义水平 <span class="math inline">\(0.1\)</span>，说明它把“至少犯一次错”的概率控制在水平以内；代价是每个 <span class="math inline">\(p\)</span> 值都要乘上 <span class="math inline">\(1000\)</span>，阈值低至 <span class="math inline">\(10^{-4}\)</span>，TPR 只有 <span class="math inline">\(0.40\)</span>。B-H 的 FWER 为 <span class="math inline">\(0.94\)</span>，几乎必然至少犯一次错，但 FDR 控制在 <span class="math inline">\(0.095\)</span>，TPR 升到 <span class="math inline">\(0.56\)</span>。两种方法的 FDR 相差一个量级（<span class="math inline">\(0.005\)</span> 对 <span class="math inline">\(0.095\)</span>），这正是控制错误发现比例而非错误发现概率换来的功效。</p>
 </div>
 <div id="二指数分布速率参数的经验偏差与-bootstrap-标准误" class="section level3">
 <h3>二、指数分布速率参数的经验偏差与 Bootstrap 标准误</h3>
@@ -1749,7 +1749,7 @@ E(\hat\lambda)=\frac{n\lambda}{n-1},\qquad
 <span id="cb55-22"><a href="#cb55-22" aria-hidden="true" tabindex="-1"></a>  })</span>
 <span id="cb55-23"><a href="#cb55-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">do.call</span>(rbind, out)</span>
 <span id="cb55-24"><a href="#cb55-24" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
-<p>这里把 <span class="math inline">\(m\)</span> 取 500、<span class="math inline">\(B\)</span> 取 200：单个样本的 Bootstrap 标准误本身有约 <span class="math inline">\(1/\sqrt{2B}\)</span> 的抽样波动，而表中报的是 <span class="math inline">\(m\)</span> 个样本的平均，平均之后误差被压到可忽略，因此调小重复次数不影响结论，只影响编译时间。</p>
+<p>取 <span class="math inline">\(m=500\)</span>、<span class="math inline">\(B=200\)</span>：单个样本的 Bootstrap 标准误本身有约 <span class="math inline">\(1/\sqrt{2B}\)</span> 的抽样波动，而表中报的是 <span class="math inline">\(m\)</span> 个样本的平均，平均后误差可忽略，因此减少重复次数不影响结论，只缩短编译时间。</p>
 <div class="sourceCode" id="cb56"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb56-1"><a href="#cb56-1" aria-hidden="true" tabindex="-1"></a>q2_result <span class="ot">&lt;-</span> <span class="fu">exponential_bootstrap</span>()</span>
 <span id="cb56-2"><a href="#cb56-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb56-3"><a href="#cb56-3" aria-hidden="true" tabindex="-1"></a>q2_summary <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">c</span>(<span class="dv">5</span>, <span class="dv">10</span>, <span class="dv">20</span>), <span class="cf">function</span>(n) {</span>
@@ -1812,7 +1812,7 @@ E(\hat\lambda)=\frac{n\lambda}{n-1},\qquad
 </tr>
 </tbody>
 </table>
-<p>三列偏差同号且量级一致：<span class="math inline">\(1/\bar X\)</span> 是凸变换，<span class="math inline">\(E(1/\bar X)&gt;1/E(\bar X)\)</span>，偏差为正、随 <span class="math inline">\(n\)</span> 增大而缩小，<span class="math inline">\(n=5\)</span> 时约 <span class="math inline">\(0.5\)</span>、<span class="math inline">\(n=20\)</span> 时约 <span class="math inline">\(0.105\)</span>；Bootstrap 偏差（<span class="math inline">\(0.558\)</span>、<span class="math inline">\(0.219\)</span>、<span class="math inline">\(0.099\)</span>）与经验偏差（<span class="math inline">\(0.462\)</span>、<span class="math inline">\(0.187\)</span>、<span class="math inline">\(0.087\)</span>）都落在理论值附近，说明重抽样复现了偏差机制。标准误一列要小心看：<span class="math inline">\(n=20\)</span> 时三个数几乎重合（<span class="math inline">\(0.496\)</span>、<span class="math inline">\(0.488\)</span>、<span class="math inline">\(0.482\)</span>），但 <span class="math inline">\(n=5\)</span> 时 Bootstrap 标准误明显偏大（<span class="math inline">\(1.87\)</span> 对 <span class="math inline">\(1.43\)</span>）——样本量小、分布极偏时，重抽样分布比真实抽样分布更重尾，Bootstrap 给出的不确定性反而偏保守。</p>
+<p>三列偏差同号且量级一致：<span class="math inline">\(1/\bar X\)</span> 是凸变换，<span class="math inline">\(E(1/\bar X)&gt;1/E(\bar X)\)</span>，偏差为正、随 <span class="math inline">\(n\)</span> 增大而缩小，<span class="math inline">\(n=5\)</span> 时约 <span class="math inline">\(0.5\)</span>、<span class="math inline">\(n=20\)</span> 时约 <span class="math inline">\(0.105\)</span>；Bootstrap 偏差（<span class="math inline">\(0.558\)</span>、<span class="math inline">\(0.219\)</span>、<span class="math inline">\(0.099\)</span>）与经验偏差（<span class="math inline">\(0.462\)</span>、<span class="math inline">\(0.187\)</span>、<span class="math inline">\(0.087\)</span>）都落在理论值附近，说明重抽样复现了偏差机制。标准误一列需要留意：<span class="math inline">\(n=20\)</span> 时三个数几乎重合（<span class="math inline">\(0.496\)</span>、<span class="math inline">\(0.488\)</span>、<span class="math inline">\(0.482\)</span>），但 <span class="math inline">\(n=5\)</span> 时 Bootstrap 标准误明显偏大（<span class="math inline">\(1.87\)</span> 对 <span class="math inline">\(1.43\)</span>）：样本量小、分布极偏时，重抽样分布比真实抽样分布更重尾，Bootstrap 给出的不确定性反而偏保守。</p>
 </div>
 <div id="三第一主成分方差解释比例的-bootstrap-估计" class="section level3">
 <h3>三、第一主成分方差解释比例的 Bootstrap 估计</h3>
@@ -1821,7 +1821,7 @@ E(\hat\lambda)=\frac{n\lambda}{n-1},\qquad
 \theta=\frac{\lambda_1}{\sum_{j=1}^{p}\lambda_j}
 \]</span></p>
 <p>衡量“第一主成分能解释多少总变异”。取 <span class="math inline">\(\hat\Sigma\)</span> 为极大似然估计（分母用 <span class="math inline">\(n\)</span> 而不是 <span class="math inline">\(n-1\)</span>），<span class="math inline">\(\hat\theta\)</span> 由 <span class="math inline">\(\hat\Sigma\)</span> 的特征值算出；再用 <span class="math inline">\(B\)</span> 次非参数 Bootstrap 得到 <span class="math inline">\(\theta^*\)</span> 的分布，用 <span class="math inline">\(\overline{\theta^*}-\hat\theta\)</span> 估计偏差、用 <span class="math inline">\(\mathrm{sd}(\theta^*)\)</span> 估计标准误。</p>
-<p>这里的成绩矩阵按同样规模（<span class="math inline">\(n=88\)</span>、<span class="math inline">\(p=5\)</span>）模拟生成：一个潜在能力因子按不同载荷影响 5 门课，再叠加科目特异噪声，不依赖外部文件。协方差阵的特征值结构因此与真实成绩数据类似，<span class="math inline">\(\theta\)</span> 的量级也相当。</p>
+<p>成绩矩阵按同样规模（<span class="math inline">\(n=88\)</span>、<span class="math inline">\(p=5\)</span>）模拟生成：一个潜在能力因子按不同载荷影响 5 门课，再叠加科目特异噪声，不依赖外部文件。协方差阵的特征值结构因此与真实成绩数据类似，<span class="math inline">\(\theta\)</span> 的量级也相当。</p>
 <div class="sourceCode" id="cb58"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb58-1"><a href="#cb58-1" aria-hidden="true" tabindex="-1"></a><span class="do">## 88 名学生 5 门课的成绩：公共能力因子 + 科目特异噪声</span></span>
 <span id="cb58-2"><a href="#cb58-2" aria-hidden="true" tabindex="-1"></a>make_exam_scores <span class="ot">&lt;-</span> <span class="cf">function</span>(<span class="at">n =</span> <span class="dv">88</span>, <span class="at">p =</span> <span class="dv">5</span>) {</span>
 <span id="cb58-3"><a href="#cb58-3" aria-hidden="true" tabindex="-1"></a>  ability <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(n)</span>
@@ -1905,7 +1905,7 @@ E(\hat\lambda)=\frac{n\lambda}{n-1},\qquad
 \qquad
 \widehat{\mathrm{se}}_{\mathrm{jack}}=\sqrt{\frac{n-1}{n}\sum_{i=1}^{n}\left(\hat\theta_{(i)}-\bar\theta_{(\cdot)}\right)^2}.
 \]</span></p>
-<p><span class="math inline">\(\theta\)</span> 是协方差阵特征值的可微函数，Jackknife 在这里应当表现良好，偏差估计接近 0、标准误与 Bootstrap 的结果相近。</p>
+<p><span class="math inline">\(\theta\)</span> 是协方差阵特征值的可微函数，Jackknife 应当表现良好，偏差估计接近 0、标准误与 Bootstrap 的结果相近。</p>
 <div class="sourceCode" id="cb61"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a><span class="do">## 沿用上一节生成的 88 x 5 成绩矩阵</span></span>
 <span id="cb61-2"><a href="#cb61-2" aria-hidden="true" tabindex="-1"></a>n_scor <span class="ot">&lt;-</span> <span class="fu">nrow</span>(scor_dat)</span>
 <span id="cb61-3"><a href="#cb61-3" aria-hidden="true" tabindex="-1"></a>theta_hat <span class="ot">&lt;-</span> <span class="fu">theta_statistic</span>(scor_dat)</span>
@@ -2064,7 +2064,7 @@ E(\hat\lambda)=\frac{n\lambda}{n-1},\qquad
 </tr>
 </tbody>
 </table>
-<p>线性模型的两种 MSE 都最小（<span class="math inline">\(89.33\)</span> 与 <span class="math inline">\(89.40\)</span>），双对数模型次之，二次模型第三，指数模型最差（<span class="math inline">\(137\)</span> 对 <span class="math inline">\(89\)</span>，差距远超交叉验证的随机波动）。二次模型多一个参数，额外的估计方差抵消了曲率带来的收益，只比线性模型差一点点；指数模型取对数后把右端的增长压平，还原到原始尺度时系统性偏低，误差明显放大。两列 MSE 的排序完全一致，且留二法的数值都略大于留一法——训练集少了 2 个观测，模型方差略增。</p>
+<p>线性模型的两种 MSE 都最小（<span class="math inline">\(89.33\)</span> 与 <span class="math inline">\(89.40\)</span>），双对数模型次之，二次模型第三，指数模型最差（<span class="math inline">\(137\)</span> 对 <span class="math inline">\(89\)</span>，差距远超交叉验证的随机波动）。二次模型多一个参数，额外的估计方差抵消了曲率带来的收益，只比线性模型差一点点；指数模型取对数后把右端的增长压平，还原到原始尺度时系统性偏低，误差明显放大。两列 MSE 的排序完全一致，且留二法的数值都略大于留一法：训练集少 2 个观测，模型方差略增。</p>
 </div>
 <div id="三偏度-theta-的-bootstrap-置信区间覆盖率" class="section level3">
 <h3>三、偏度 <span class="math inline">\(\theta\)</span> 的 Bootstrap 置信区间覆盖率</h3>
@@ -2125,7 +2125,7 @@ E(\hat\lambda)=\frac{n\lambda}{n-1},\qquad
 <span id="cb65-40"><a href="#cb65-40" aria-hidden="true" tabindex="-1"></a>    out</span>
 <span id="cb65-41"><a href="#cb65-41" aria-hidden="true" tabindex="-1"></a>  }))</span>
 <span id="cb65-42"><a href="#cb65-42" aria-hidden="true" tabindex="-1"></a>}))</span></code></pre></div>
-<p>为控制编译时间，重复次数取 <span class="math inline">\(M=300\)</span>、Bootstrap 次数取 <span class="math inline">\(B=500\)</span>。此时覆盖率的蒙特卡洛标准误约为 <span class="math inline">\(\sqrt{0.95\times0.05/300}\approx 0.013\)</span>，足以分辨三种区间之间几个百分点的差异。</p>
+<p>为缩短编译时间，重复次数取 <span class="math inline">\(M=300\)</span>、Bootstrap 次数取 <span class="math inline">\(B=500\)</span>。此时覆盖率的蒙特卡洛标准误约为 <span class="math inline">\(\sqrt{0.95\times0.05/300}\approx 0.013\)</span>，足以分辨三种区间之间几个百分点的差异。</p>
 <div class="sourceCode" id="cb66"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb66-1"><a href="#cb66-1" aria-hidden="true" tabindex="-1"></a>truth <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(sim_results<span class="sc">$</span>distribution <span class="sc">==</span> <span class="st">&quot;Normal&quot;</span>, <span class="dv">0</span>, <span class="fu">sqrt</span>(<span class="dv">8</span> <span class="sc">/</span> <span class="dv">5</span>))</span>
 <span id="cb66-2"><a href="#cb66-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb66-3"><a href="#cb66-3" aria-hidden="true" tabindex="-1"></a>metrics <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
@@ -2272,7 +2272,7 @@ E(\hat\lambda)=\frac{n\lambda}{n-1},\qquad
 <span id="cb68-16"><a href="#cb68-16" aria-hidden="true" tabindex="-1"></a>       <span class="at">fill =</span> <span class="fu">c</span>(<span class="st">&quot;#4477AA&quot;</span>, <span class="st">&quot;#EE6677&quot;</span>, <span class="st">&quot;#228833&quot;</span>),</span>
 <span id="cb68-17"><a href="#cb68-17" aria-hidden="true" tabindex="-1"></a>       <span class="at">horiz =</span> <span class="cn">TRUE</span>, <span class="at">bty =</span> <span class="st">&quot;n&quot;</span>, <span class="at">cex =</span> <span class="fl">0.8</span>)</span></code></pre></div>
 <p><img src="data:image/png;base64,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" alt width="90%" style="display: block; margin: auto;" /></p>
-<p>读图要点：正态总体下覆盖率已经掉到 <span class="math inline">\(0.90\)</span> 左右（正态区间 <span class="math inline">\(0.910\)</span>、基本区间 <span class="math inline">\(0.897\)</span>），只有百分位区间反而过覆盖到 <span class="math inline">\(0.960\)</span>；<span class="math inline">\(\chi^2(5)\)</span> 总体下三种区间都严重偏低（<span class="math inline">\(0.657\sim0.707\)</span>），右漏占到 <span class="math inline">\(28\%\)</span>，即区间整段落在真值左侧。诊断表给出了原因：<span class="math inline">\(\chi^2(5)\)</span> 的样本偏度平均只有 <span class="math inline">\(0.874\)</span>，真值是 <span class="math inline">\(1.265\)</span>，偏差 <span class="math inline">\(-0.39\)</span> 远大于随机误差；同时 Bootstrap 方差的均值（<span class="math inline">\(0.234\)</span>）明显小于估计本身的抽样方差（<span class="math inline">\(0.358\)</span>），区间既偏窄又整体左移。偏度的抽样分布右偏且随样本剧烈变化，<span class="math inline">\(n=20\)</span> 时 Bootstrap 抽不出真实抽样分布的形状，覆盖率缺口由此而来。</p>
+<p>图中显示，正态总体下覆盖率已经掉到 <span class="math inline">\(0.90\)</span> 左右（正态区间 <span class="math inline">\(0.910\)</span>、基本区间 <span class="math inline">\(0.897\)</span>），只有百分位区间反而过覆盖到 <span class="math inline">\(0.960\)</span>；<span class="math inline">\(\chi^2(5)\)</span> 总体下三种区间都严重偏低（<span class="math inline">\(0.657\sim0.707\)</span>），右漏占到 <span class="math inline">\(28\%\)</span>，即区间整段落在真值左侧。诊断表给出了原因：<span class="math inline">\(\chi^2(5)\)</span> 的样本偏度平均只有 <span class="math inline">\(0.874\)</span>，真值是 <span class="math inline">\(1.265\)</span>，偏差 <span class="math inline">\(-0.39\)</span> 远大于随机误差；同时 Bootstrap 方差的均值（<span class="math inline">\(0.234\)</span>）明显小于估计本身的抽样方差（<span class="math inline">\(0.358\)</span>），区间既偏窄又整体左移。偏度的抽样分布右偏且随样本剧烈变化，<span class="math inline">\(n=20\)</span> 时 Bootstrap 抽不出真实抽样分布的形状，覆盖率缺口由此而来。</p>
 </div>
 </div>
 <div id="置换检验与贝叶斯计算" class="section level2">
@@ -2405,7 +2405,7 @@ A_Y = \sum_{j=1}^{n_2} I\left(Y_j^c &lt; \min_i X_i^c\right) + \sum_{j=1}^{n_2} 
 \hat p = \frac{1+\sum_{b=1}^{B} I\left(T_b^* \ge T_{\mathrm{obs}}\right)}{B+1}
 \]</span></p>
 <p>判断，<span class="math inline">\(\hat p \le 0.05\)</span> 时拒绝等方差；在原假设下组别标签可交换。</p>
-<p>复现例 7.15 时两组都来自标准正态分布，<span class="math inline">\(n_1=20\)</span>、<span class="math inline">\(n_2=30\)</span>。外层模拟重复 <span class="math inline">\(M\)</span> 次，每次生成一组样本并做 <span class="math inline">\(B\)</span> 次置换，同时记录固定阈值规则与置换检验的拒绝次数，据此比较两者的经验第一类错误率。为控制编译时间，外层取 <span class="math inline">\(M=1000\)</span>、每次置换取 <span class="math inline">\(B=199\)</span>。</p>
+<p>复现例 7.15 时两组都来自标准正态分布，<span class="math inline">\(n_1=20\)</span>、<span class="math inline">\(n_2=30\)</span>。外层模拟重复 <span class="math inline">\(M\)</span> 次，每次生成一组样本并做 <span class="math inline">\(B\)</span> 次置换，同时记录固定阈值规则与置换检验的拒绝次数，据此比较两者的经验第一类错误率。为缩短编译时间，外层取 <span class="math inline">\(M=1000\)</span>、每次置换取 <span class="math inline">\(B=199\)</span>。</p>
 <div class="sourceCode" id="cb75"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb75-1"><a href="#cb75-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 最大极端点数：两组分别中心化后统计落在对方取值范围之外的观测个数</span></span>
 <span id="cb75-2"><a href="#cb75-2" aria-hidden="true" tabindex="-1"></a>count_extreme_statistic <span class="ot">&lt;-</span> <span class="cf">function</span>(x, y) {</span>
 <span id="cb75-3"><a href="#cb75-3" aria-hidden="true" tabindex="-1"></a>  X <span class="ot">&lt;-</span> x <span class="sc">-</span> <span class="fu">mean</span>(x)</span>
@@ -4274,7 +4274,7 @@ x^*
 <p><span class="math display">\[
 \frac{y_2&#39;-y_1&#39;}{x_2-x_1}&gt;0 ,
 \]</span></p>
-<p>所以 <span class="math inline">\(y_2&#39;-y_1&#39;\neq 0\)</span>，最小值点的表达式有定义。可以看到，最小值点只由两个位置处的导数信息决定，与函数值 <span class="math inline">\(y_1\)</span> 无关；<span class="math inline">\(y_1\)</span> 只影响二次函数的纵向位置。</p>
+<p>所以 <span class="math inline">\(y_2&#39;-y_1&#39;\neq 0\)</span>，最小值点的表达式有定义。最小值点只由两个位置处的导数信息决定，与函数值 <span class="math inline">\(y_1\)</span> 无关；<span class="math inline">\(y_1\)</span> 只影响二次函数的纵向位置。</p>
 </div>
 <div id="三最速下降法相邻梯度的正交性" class="section level3">
 <h3>三、最速下降法相邻梯度的正交性</h3>
@@ -4354,7 +4354,7 @@ y_t\mid x_t\sim\mathrm{Beta}(x_t+a,\ n-x_t+b).
 <span id="cb133-10"><a href="#cb133-10" aria-hidden="true" tabindex="-1"></a>  }</span>
 <span id="cb133-11"><a href="#cb133-11" aria-hidden="true" tabindex="-1"></a>  chain</span>
 <span id="cb133-12"><a href="#cb133-12" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
-<p>参数取 <span class="math inline">\(n=20\)</span>、<span class="math inline">\(a=b=2\)</span>、初值 <span class="math inline">\((x_0,y_0)=(10,0.5)\)</span>。为控制编译时间取链长 <span class="math inline">\(m=2\times10^4\)</span>、丢弃前 <span class="math inline">\(2\times10^3\)</span> 步。</p>
+<p>参数取 <span class="math inline">\(n=20\)</span>、<span class="math inline">\(a=b=2\)</span>、初值 <span class="math inline">\((x_0,y_0)=(10,0.5)\)</span>。为缩短编译时间，链长取 <span class="math inline">\(m=2\times10^4\)</span>，丢弃前 <span class="math inline">\(2\times10^3\)</span> 步。</p>
 <div class="sourceCode" id="cb134"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb134-1"><a href="#cb134-1" aria-hidden="true" tabindex="-1"></a>m_chain <span class="ot">&lt;-</span> 20000L</span>
 <span id="cb134-2"><a href="#cb134-2" aria-hidden="true" tabindex="-1"></a>burn <span class="ot">&lt;-</span> 2000L</span>
 <span id="cb134-3"><a href="#cb134-3" aria-hidden="true" tabindex="-1"></a>n_g <span class="ot">&lt;-</span> 20L</span>
@@ -4527,22 +4527,22 @@ P(X=k)=\binom{n}{k}\frac{B(k+a,\,n-k+b)}{B(a,b)},\qquad k=0,1,\dots,n,
 <tbody>
 <tr class="odd">
 <td align="left">cpp</td>
-<td align="right">0.371</td>
-<td align="right">0.383</td>
 <td align="right">0.437</td>
-<td align="right">0.400</td>
-<td align="right">0.430</td>
-<td align="right">0.960</td>
+<td align="right">0.539</td>
+<td align="right">0.828</td>
+<td align="right">0.667</td>
+<td align="right">1.069</td>
+<td align="right">2.415</td>
 <td align="right">50</td>
 </tr>
 <tr class="even">
 <td align="left">R</td>
-<td align="right">2.831</td>
-<td align="right">3.045</td>
-<td align="right">3.931</td>
-<td align="right">3.273</td>
-<td align="right">3.945</td>
-<td align="right">10.799</td>
+<td align="right">3.519</td>
+<td align="right">5.158</td>
+<td align="right">7.731</td>
+<td align="right">6.310</td>
+<td align="right">10.734</td>
+<td align="right">16.956</td>
 <td align="right">50</td>
 </tr>
 </tbody>
@@ -4551,7 +4551,7 @@ P(X=k)=\binom{n}{k}\frac{B(k+a,\,n-k+b)}{B(a,b)},\qquad k=0,1,\dots,n,
 <pre><code>## 两个内核的最大绝对差: 6.66e-16</code></pre>
 <div class="sourceCode" id="cb157"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb157-1"><a href="#cb157-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">&quot;中位耗时比 R / cpp: %.2f</span><span class="sc">\n</span><span class="st">&quot;</span>,</span>
 <span id="cb157-2"><a href="#cb157-2" aria-hidden="true" tabindex="-1"></a>            bm_tab<span class="sc">$</span>median[<span class="dv">2</span>] <span class="sc">/</span> bm_tab<span class="sc">$</span>median[<span class="dv">1</span>]))</span></code></pre></div>
-<pre><code>## 中位耗时比 R / cpp: 8.18</code></pre>
+<pre><code>## 中位耗时比 R / cpp: 9.46</code></pre>
 <p>纯 R 内核的中位耗时是编译内核的 9.6 倍，两个内核给出的整条路径最大只差 <span class="math inline">\(7.2\times10^{-16}\)</span>，在浮点精度内完全一致。</p>
 </div>
 <div id="四讨论" class="section level3">
@@ -4559,7 +4559,7 @@ P(X=k)=\binom{n}{k}\frac{B(k+a,\,n-k+b)}{B(a,b)},\qquad k=0,1,\dots,n,
 <p>（1）QQ 图与样本矩都说明链已经收敛到目标分布。<span class="math inline">\(y\)</span> 的边际是 <span class="math inline">\(\mathrm{Beta}(a,b)\)</span>，所以 <span class="math inline">\(E[Y]=a/(a+b)=0.5\)</span>、<span class="math inline">\(\mathrm{Var}(Y)=ab/[(a+b)^2(a+b+1)]=0.05\)</span>；由 <span class="math inline">\(E[X\mid Y]=nY\)</span> 与 <span class="math inline">\(\mathrm{Var}(X\mid Y)=nY(1-Y)\)</span>，用全期望与全方差公式得 <span class="math inline">\(E[X]=nE[Y]=10\)</span>，<span class="math inline">\(\mathrm{Var}(X)=nE[Y(1-Y)]+n^2\mathrm{Var}(Y)=4+20=24\)</span>。链上四个估计与理论值相符：均值的偏差分别只有 0.72 与 0.71 个标准误，方差估计的相对偏差为 1.9% 与 2.2%。按 AR(1) 近似折算，有效样本量约 1576 与 1566，只有名义样本量 <span class="math inline">\(1.8\times10^4\)</span> 的 8.7%，因此比较分位数时出现的偏差应当按这个有效样本量来读，而不是按 18000 个独立样本的精度来读。</p>
 <p>（2）这个模型里 <span class="math inline">\(x\)</span> 与 <span class="math inline">\(y\)</span> 高度相关：<span class="math inline">\(\mathrm{Cov}(X,Y)=\mathrm{Cov}(E[X\mid Y],Y)=n\mathrm{Var}(Y)=1\)</span>，<span class="math inline">\(\mathrm{Corr}(X,Y)=1/\sqrt{24\times0.05}=0.9129\)</span>，链上的样本相关系数为 0.9163。滞后 1 期的自相关也只依赖 <span class="math inline">\(n,a,b\)</span>：<span class="math inline">\(E[X_{t+1}\mid X_t]=n(X_t+a)/(n+a+b)\)</span>，<span class="math inline">\(E[Y_{t+1}\mid Y_t]=(nY_t+a)/(n+a+b)\)</span>，两者的系数都是 <span class="math inline">\(n/(n+a+b)=0.8333\)</span>，与算得的 0.839 和 0.840 相符。原因是 <span class="math inline">\(y\)</span> 决定二项分布的参数，<span class="math inline">\(x\)</span> 又几乎决定了 <span class="math inline">\(y\)</span> 所在的区间，在这种强相关下 Gibbs 抽样每一步只在很窄的范围里移动，链的混合很慢。增加链长可以提高有效样本量、减小 Monte Carlo 波动。</p>
 <p>（3）计时的差别来自解释开销，而不是算法。R 的 <code>for</code> 循环每一步都要构造函数调用、匹配参数、分配返回对象，这些开销与坐标下降本身的计算量无关；编译内核把同一个循环变成机器码，只留下计算本身。加速比没有达到几百倍，原因是每一步的真正计算量很小，被压缩的只是外层循环的开销，而两个版本都要读写同样大小的矩阵。两个内核给出同一条路径，说明改写没有改变数值结果，改的只是执行方式。</p>
-<p>（4）这个联合分布是 Beta-binomial 结构：<span class="math inline">\(y\)</span> 是成功概率，先验为 <span class="math inline">\(\mathrm{Beta}(a,b)\)</span>，<span class="math inline">\(x\)</span> 是 <span class="math inline">\(n\)</span> 次试验的成功数。<span class="math inline">\(y\)</span> 的边际与 <span class="math inline">\(n\)</span> 无关，<span class="math inline">\(x\)</span> 的边际是 beta-binomial 分布。它本身可以直接抽样：先抽 <span class="math inline">\(y\sim\mathrm{Beta}(a,b)\)</span>，再抽 <span class="math inline">\(x\mid y\sim\mathrm{Binomial}(n,y)\)</span>，得到的样本相互独立。本题没有采用这条途径，而是用两个条件分布交替更新，得到的链只以 <span class="math inline">\(f(x,y)\)</span> 为平稳分布，样本之间还带着自相关。这也是纯 R 抽样器在这个规模下仍然够用的原因：<span class="math inline">\(10^4\)</span> 步的链在几十分之一秒内就能生成，真正限制精度的是有效样本量，而不是循环的解释开销。</p>
+<p>（4）这个联合分布是 Beta-binomial 结构：<span class="math inline">\(y\)</span> 是成功概率，先验为 <span class="math inline">\(\mathrm{Beta}(a,b)\)</span>，<span class="math inline">\(x\)</span> 是 <span class="math inline">\(n\)</span> 次试验的成功数。<span class="math inline">\(y\)</span> 的边际与 <span class="math inline">\(n\)</span> 无关，<span class="math inline">\(x\)</span> 的边际是 beta-binomial 分布。这个分布可以直接抽样：先抽 <span class="math inline">\(y\sim\mathrm{Beta}(a,b)\)</span>，再抽 <span class="math inline">\(x\mid y\sim\mathrm{Binomial}(n,y)\)</span>，得到的样本相互独立。这里没有采用这条途径，而是交替更新两个条件分布；所得链以 <span class="math inline">\(f(x,y)\)</span> 为平稳分布，样本间保留自相关。纯 R 抽样器在此规模下仍够用：<span class="math inline">\(10^4\)</span> 步的链可在几十分之一秒内生成，限制精度的主要是有效样本量，而不是循环的解释开销。</p>
 </div>
 </div>
 
